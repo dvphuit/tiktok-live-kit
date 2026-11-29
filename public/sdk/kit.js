@@ -230,7 +230,8 @@
   function applyState(s) {
     if (!s) return;
     K.scene.seatTop(s.top);
-    K.hud.state(s, K.scene.people().length);
+    const cnt = K.scene.peopleCount ? K.scene.peopleCount() : K.scene.people().length;
+    K.hud.state(s, cnt);
   }
 
   let last = performance.now();

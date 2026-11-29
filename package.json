@@ -7,6 +7,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "build": "node --check src/server.js && node --check themes/boss-raid/theme.js",
+    "lint": "node --check src/server.js && node --check themes/boss-raid/theme.js && node --test",
     "test": "node --test",
     "assets:cut": "uv run --no-project --with pillow --with numpy python tools/cut-sheet.py",
     "assets:alpha": "uv run --no-project --with pillow --with numpy python tools/black-to-alpha.py"

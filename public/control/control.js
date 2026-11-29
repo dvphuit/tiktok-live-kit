@@ -45,6 +45,219 @@ $('btnPeriodic').onclick = () => send({ type: 'periodicNow' });
 const STATE_LABEL = { idle: 'Chưa kết nối', connecting: 'Đang kết nối…', reconnecting: 'Đang thử lại…', connected: 'Đã kết nối' };
 const PROVIDER_LABEL = { tikfinity: 'TikFinity', connector: 'trực tiếp' };
 
+// Bảng xếp hạng mượt: giữ lại phần tử DOM theo ID để chạy FLIP khi đổi hạng + keyframe highlight khi đổi điểm
+function createLeaderboard(ol) {
+  const ROW_CLASSES = ['lb-score-up', 'lb-rank-up', 'lb-rank-down', 'lb-enter'];
+  const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  let initialized = false;
+  const prev = new Map();  // id -> { coins, rank }
+  const nodes = new Map(); // id -> { li, nameEl, titleEl, mvEl, deltaEl, coinsEl, raf, shownCoins }
+  let emptyEl = null;
+
+  ol.addEventListener('animationend', (e) => {
+    const el = e.target;
+    if (el.tagName === 'LI') el.classList.remove(...ROW_CLASSES);
+    else if (el.classList.contains('c')) el.classList.remove('lb-pop');
+    else if (el.classList.contains('d')) { el.classList.remove('lb-delta-show'); el.textContent = ''; }
+    else if (el.classList.contains('mv')) { el.classList.remove('lb-mv-up', 'lb-mv-down'); el.textContent = ''; }
+  });
+  ol.addEventListener('transitionend', (e) => {
+    if (e.propertyName === 'transform' && e.target.tagName === 'LI') e.target.classList.remove('lb-moving');
+  });
+
+  function showEmpty() {
+    if (!emptyEl) {
+      emptyEl = document.createElement('li');
+      emptyEl.className = 'lb-empty muted';
+      emptyEl.textContent = 'Chưa có ai tặng quà';
+    }
+    if (!emptyEl.parentNode) ol.appendChild(emptyEl);
+  }
+
+  function animateCoins(rec, from, to) {
+    if (rec.raf) cancelAnimationFrame(rec.raf);
+    if (from === to || ol.offsetParent === null || reducedMotion()) {
+      rec.shownCoins = to;
+      rec.coinsEl.textContent = fmt(to);
+      rec.raf = 0;
+      return;
+    }
+    const start = performance.now();
+    const dur = 360;
+    const step = (now) => {
+      const k = Math.min(1, (now - start) / dur);
+      const val = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+      rec.shownCoins = val;
+      rec.coinsEl.textContent = fmt(val);
+      if (k < 1) rec.raf = requestAnimationFrame(step);
+      else rec.raf = 0;
+    };
+    rec.raf = requestAnimationFrame(step);
+  }
+
+  function createRow(id) {
+    const li = document.createElement('li');
+    li.dataset.id = id;
+    const nameEl = document.createElement('span'); nameEl.className = 'n';
+    const titleEl = document.createElement('span'); titleEl.className = 't';
+    const mvEl = document.createElement('span'); mvEl.className = 'mv';
+    const scoreWrap = document.createElement('span'); scoreWrap.className = 'score';
+    const deltaEl = document.createElement('span'); deltaEl.className = 'd';
+    const coinsEl = document.createElement('span'); coinsEl.className = 'c';
+    scoreWrap.append(deltaEl, coinsEl);
+    li.append(nameEl, titleEl, mvEl, scoreWrap);
+    return { li, nameEl, titleEl, mvEl, deltaEl, coinsEl, raf: 0, shownCoins: 0 };
+  }
+
+  return function update(list = []) {
+    const items = list || [];
+    const visible = ol.offsetParent !== null;
+
+    if (!items.length) {
+      for (const rec of nodes.values()) {
+        if (rec.raf) cancelAnimationFrame(rec.raf);
+        rec.li.remove();
+      }
+      nodes.clear();
+      prev.clear();
+      showEmpty();
+      initialized = true;
+      return;
+    }
+
+    if (emptyEl && emptyEl.parentNode) emptyEl.remove();
+
+    // 1. FIRST: đo vị trí hiện tại (kể cả khi đang trượt giữa chừng)
+    const firstTop = new Map();
+    if (visible && initialized && !reducedMotion()) {
+      for (const [id, rec] of nodes) {
+        const rect = rec.li.getBoundingClientRect();
+        if (rect.height > 0) firstTop.set(id, rect.top);
+      }
+    }
+
+    const nextIds = new Set();
+    const pendingAnims = [];
+
+    // 2. Cập nhật & sắp xếp lại các nút DOM theo thứ tự mới
+    for (let i = 0; i < items.length; i++) {
+      const p = items[i];
+      const id = String(p.id || p.name || i);
+      const rank = i + 1;
+      const coins = Number(p.coins || 0);
+      nextIds.add(id);
+
+      let rec = nodes.get(id);
+      const old = prev.get(id);
+      const isNew = !rec;
+
+      if (!rec) {
+        rec = createRow(id);
+        rec.shownCoins = coins;
+        rec.coinsEl.textContent = fmt(coins);
+        nodes.set(id, rec);
+      }
+
+      rec.nameEl.textContent = p.name || '';
+      rec.titleEl.textContent = p.title || '';
+      rec.titleEl.hidden = !p.title;
+
+      const at = ol.children[i];
+      if (at !== rec.li) ol.insertBefore(rec.li, at || null);
+
+      if (initialized && visible) {
+        if (isNew) {
+          pendingAnims.push({ rec, rowCls: 'lb-enter', popScore: true, delta: coins > 0 ? coins : 0, mv: '', mvUp: false });
+        } else if (old) {
+          const diff = coins - old.coins;
+          const rankDiff = old.rank - rank; // > 0 là thăng hạng
+          if (diff !== 0 || rankDiff !== 0) {
+            const rowCls = rankDiff > 0 ? 'lb-rank-up' : diff > 0 ? 'lb-score-up' : rankDiff < 0 ? 'lb-rank-down' : '';
+            const mv = rankDiff > 0 ? `▲${rankDiff > 1 ? rankDiff : ''}` : rankDiff < 0 ? `▼${-rankDiff > 1 ? -rankDiff : ''}` : '';
+            pendingAnims.push({ rec, rowCls, popScore: diff > 0, delta: diff > 0 ? diff : 0, mv, mvUp: rankDiff > 0 });
+          }
+          if (diff !== 0) animateCoins(rec, rec.shownCoins, coins);
+          else if (!rec.raf) { rec.shownCoins = coins; rec.coinsEl.textContent = fmt(coins); }
+        } else {
+          rec.shownCoins = coins;
+          rec.coinsEl.textContent = fmt(coins);
+        }
+      } else {
+        if (rec.raf) { cancelAnimationFrame(rec.raf); rec.raf = 0; }
+        rec.shownCoins = coins;
+        rec.coinsEl.textContent = fmt(coins);
+      }
+
+      prev.set(id, { coins, rank });
+    }
+
+    for (const [id, rec] of nodes) {
+      if (!nextIds.has(id)) {
+        if (rec.raf) cancelAnimationFrame(rec.raf);
+        rec.li.remove();
+        nodes.delete(id);
+        prev.delete(id);
+      }
+    }
+
+    // 3. LAST + INVERT: đặt lại transform tạm để đo đúng vị trí đích rồi bù ngược về vị trí cũ
+    const moved = [];
+    if (firstTop.size) {
+      const candidates = [];
+      for (const [id, topBefore] of firstTop) {
+        const rec = nodes.get(id);
+        if (!rec) continue;
+        rec.li.style.transition = 'none';
+        rec.li.style.transform = '';
+        candidates.push([rec.li, topBefore]);
+      }
+      for (const [li, topBefore] of candidates) {
+        const dy = topBefore - li.getBoundingClientRect().top;
+        if (Math.abs(dy) > 0.5) {
+          li.style.transform = `translateY(${dy}px)`;
+          moved.push(li);
+        } else {
+          li.style.transition = '';
+        }
+      }
+    }
+
+    // 4. Gỡ class animation cũ trước 1 lần reflow duy nhất để các lần cộng điểm liên tiếp vẫn nháy lại mượt mà
+    for (const a of pendingAnims) {
+      a.rec.li.classList.remove(...ROW_CLASSES);
+      if (a.popScore) a.rec.coinsEl.classList.remove('lb-pop');
+      if (a.delta > 0) a.rec.deltaEl.classList.remove('lb-delta-show');
+      if (a.mv) a.rec.mvEl.classList.remove('lb-mv-up', 'lb-mv-down');
+    }
+
+    if (moved.length || pendingAnims.length) void ol.offsetHeight;
+
+    // 5. PLAY: thả transform để trượt mượt sang vị trí mới + chạy keyframe highlight
+    for (const li of moved) {
+      li.classList.add('lb-moving');
+      li.style.transition = '';
+      li.style.transform = '';
+    }
+    for (const a of pendingAnims) {
+      if (a.rowCls) a.rec.li.classList.add(a.rowCls);
+      if (a.popScore) a.rec.coinsEl.classList.add('lb-pop');
+      if (a.delta > 0) {
+        a.rec.deltaEl.textContent = `+${fmt(a.delta)}`;
+        a.rec.deltaEl.classList.add('lb-delta-show');
+      }
+      if (a.mv) {
+        a.rec.mvEl.textContent = a.mv;
+        a.rec.mvEl.classList.add(a.mvUp ? 'lb-mv-up' : 'lb-mv-down');
+      }
+    }
+
+    initialized = true;
+  };
+}
+
+const updateTop = createLeaderboard($('top'));
+const updateTopMini = createLeaderboard($('topMini'));
+
 function renderState(s) {
   const live = s.live || {};
   const label = (STATE_LABEL[live.state] || live.state) + (live.provider ? ` · ${PROVIDER_LABEL[live.provider] || live.provider}` : '');
@@ -55,10 +268,8 @@ function renderState(s) {
   const t = s.totals || {};
   $('stats').innerHTML = $('stats2').innerHTML = [['Đang xem', s.viewers], ['Vào sân', t.joins], ['Tim', t.likes], ['Xu', t.coins], ['Lượt quà', t.gifts], ['Bình luận', t.chats], ['Theo dõi', t.follows]]
     .map(([k, v]) => `<div><b>${fmt(v)}</b>${k}</div>`).join('');
-  const row = (p) => `<li>${esc(p.name)}<span class="t">${esc(p.title)}</span><span class="c">${fmt(p.coins)}</span></li>`;
-  const empty = '<span class="muted">Chưa có ai tặng quà</span>';
-  $('top').innerHTML = (s.top || []).map(row).join('') || empty;
-  $('topMini').innerHTML = (s.top || []).slice(0, 3).map(row).join('') || empty;
+  updateTop(s.top || []);
+  updateTopMini((s.top || []).slice(0, 3));
   $('goals').innerHTML = (s.goals || []).map((g) => `<div class="goal">${esc(g.label)}: ${fmt(g.value)} / ${fmt(g.target)}<div class="bar"><div style="width:${Math.round(g.progress * 100)}%"></div></div></div>`).join('') || '<span class="muted">Theme không đặt mục tiêu</span>';
   if (!s.demo) document.querySelectorAll('[data-rate]').forEach((b) => b.classList.toggle('on', b.dataset.rate === '0'));
 }

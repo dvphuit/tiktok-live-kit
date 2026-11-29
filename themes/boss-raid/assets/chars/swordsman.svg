@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="140" viewBox="0 0 720 140">
+  <defs>
+    <linearGradient id="armor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e2e8f0"/>
+      <stop offset="55%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#475569"/>
+    </linearGradient>
+    <linearGradient id="cape" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#dc2626"/>
+      <stop offset="100%" stop-color="#7f1d1d"/>
+    </linearGradient>
+    <linearGradient id="blade" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="45%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Frame 0: idle (center 60) -->
+  <g transform="translate(60,0)" stroke="#120f17" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-18,54 Q-26,92 -20,122 L20,122 Q26,92 18,54 Z" fill="url(#cape)"/>
+    <rect x="-13" y="106" width="10" height="24" rx="4" fill="#334155"/>
+    <rect x="3" y="106" width="10" height="24" rx="4" fill="#334155"/>
+    <path d="M-19,56 L19,56 L15,108 L-15,108 Z" fill="url(#armor)"/>
+    <path d="M-15,88 L15,88 L15,96 L-15,96 Z" fill="#b45309"/>
+    <rect x="-4" y="86" width="8" height="11" rx="2" fill="#facc15"/>
+    <ellipse cx="-20" cy="64" rx="10" ry="8" fill="#cbd5e1"/>
+    <ellipse cx="20" cy="64" rx="10" ry="8" fill="#cbd5e1"/>
+    <!-- Greatsword resting diagonally -->
+    <g transform="translate(26,82) rotate(14)">
+      <polygon points="0,-62 6,-48 5,0 -5,0 -6,-48" fill="url(#blade)"/>
+      <rect x="-11" y="0" width="22" height="6" rx="2" fill="#eab308"/>
+      <rect x="-3" y="6" width="6" height="14" rx="2" fill="#7c2d12"/>
+    </g>
+    <!-- Helmet -->
+    <path d="M-16,38 C-16,18 16,18 16,38 L14,54 L-14,54 Z" fill="url(#armor)"/>
+    <path d="M-11,40 L11,40 L8,48 L-8,48 Z" fill="#1e1b2e"/>
+    <circle cx="-4" cy="44" r="2" fill="#facc15" stroke="none"/>
+    <circle cx="4" cy="44" r="2" fill="#facc15" stroke="none"/>
+    <path d="M0,18 Q10,6 18,14 Q10,20 4,23 Z" fill="#ef4444"/>
+  </g>
+
+  <!-- Frame 1: walk1 (center 180) -->
+  <g transform="translate(180,0)" stroke="#120f17" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-17,52 Q-30,88 -26,118 L18,120 Q22,88 18,52 Z" fill="url(#cape)"/>
+    <g transform="translate(-8,104) rotate(18)"><rect x="-5" y="0" width="10" height="25" rx="4" fill="#334155"/></g>
+    <g transform="translate(8,104) rotate(-18)"><rect x="-5" y="0" width="10" height="25" rx="4" fill="#1e293b"/></g>
+    <path d="M-18,54 L18,54 L14,106 L-14,106 Z" fill="url(#armor)"/>
+    <path d="M-14,86 L14,86 L14,94 L-14,94 Z" fill="#b45309"/>
+    <rect x="-4" y="84" width="8" height="11" rx="2" fill="#facc15"/>
+    <ellipse cx="-20" cy="62" rx="10" ry="8" fill="#cbd5e1"/>
+    <ellipse cx="20" cy="62" rx="10" ry="8" fill="#cbd5e1"/>
+    <g transform="translate(26,76) rotate(26)">
+      <polygon points="0,-60 6,-46 5,0 -5,0 -6,-46" fill="url(#blade)"/>
+      <rect x="-11" y="0" width="22" height="6" rx="2" fill="#eab308"/>
+      <rect x="-3" y="6" width="6" height="14" rx="2" fill="#7c2d12"/>
+    </g>
+    <path d="M-16,36 C-16,16 16,16 16,36 L14,52 L-14,52 Z" fill="url(#armor)"/>
+    <path d="M-11,38 L11,38 L8,46 L-8,46 Z" fill="#1e1b2e"/>
+    <circle cx="-4" cy="42" r="2" fill="#facc15" stroke="none"/>
+    <circle cx="4" cy="42" r="2" fill="#facc15" stroke="none"/>
+    <path d="M0,16 Q12,5 20,12 Q11,18 4,21 Z" fill="#ef4444"/>
+  </g>
+
+  <!-- Frame 2: walk2 (center 300) -->
+  <g transform="translate(300,0)" stroke="#120f17" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-18,52 Q-22,88 -18,120 L26,118 Q30,88 17,52 Z" fill="url(#cape)"/>
+    <g transform="translate(-8,104) rotate(-18)"><rect x="-5" y="0" width="10" height="25" rx="4" fill="#1e293b"/></g>
+    <g transform="translate(8,104) rotate(18)"><rect x="-5" y="0" width="10" height="25" rx="4" fill="#334155"/></g>
+    <path d="M-18,54 L18,54 L14,106 L-14,106 Z" fill="url(#armor)"/>
+    <path d="M-14,86 L14,86 L14,94 L-14,94 Z" fill="#b45309"/>
+    <rect x="-4" y="84" width="8" height="11" rx="2" fill="#facc15"/>
+    <ellipse cx="-20" cy="62" rx="10" ry="8" fill="#cbd5e1"/>
+    <ellipse cx="20" cy="62" rx="10" ry="8" fill="#cbd5e1"/>
+    <g transform="translate(24,80) rotate(6)">
+      <polygon points="0,-60 6,-46 5,0 -5,0 -6,-46" fill="url(#blade)"/>
+      <rect x="-11" y="0" width="22" height="6" rx="2" fill="#eab308"/>
+      <rect x="-3" y="6" width="6" height="14" rx="2" fill="#7c2d12"/>
+    </g>
+    <path d="M-16,36 C-16,16 16,16 16,36 L14,52 L-14,52 Z" fill="url(#armor)"/>
+    <path d="M-11,38 L11,38 L8,46 L-8,46 Z" fill="#1e1b2e"/>
+    <circle cx="-4" cy="42" r="2" fill="#facc15" stroke="none"/>
+    <circle cx="4" cy="42" r="2" fill="#facc15" stroke="none"/>
+    <path d="M0,16 Q12,6 19,14 Q11,19 4,21 Z" fill="#ef4444"/>
+  </g>
+
+  <!-- Frame 3: stand / guard (center 420) -->
+  <g transform="translate(420,0)" stroke="#120f17" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-20,54 Q-28,94 -22,122 L22,122 Q28,94 20,54 Z" fill="url(#cape)"/>
+    <rect x="-15" y="106" width="11" height="24" rx="4" fill="#334155"/>
+    <rect x="4" y="106" width="11" height="24" rx="4" fill="#334155"/>
+    <path d="M-20,55 L20,55 L16,108 L-16,108 Z" fill="url(#armor)"/>
+    <path d="M-16,87 L16,87 L16,95 L-16,95 Z" fill="#b45309"/>
+    <rect x="-4" y="85" width="8" height="11" rx="2" fill="#facc15"/>
+    <!-- Shield on left -->
+    <path d="M-34,62 L-14,58 L-14,94 L-24,104 L-34,94 Z" fill="#b91c1c"/>
+    <path d="M-29,67 L-19,65 L-19,90 L-24,96 L-29,90 Z" fill="#facc15" stroke="none"/>
+    <ellipse cx="20" cy="63" rx="10" ry="8" fill="#cbd5e1"/>
+    <g transform="translate(27,76) rotate(4)">
+      <polygon points="0,-62 6,-48 5,0 -5,0 -6,-48" fill="url(#blade)"/>
+      <rect x="-11" y="0" width="22" height="6" rx="2" fill="#eab308"/>
+      <rect x="-3" y="6" width="6" height="14" rx="2" fill="#7c2d12"/>
+    </g>
+    <path d="M-16,37 C-16,17 16,17 16,37 L14,53 L-14,53 Z" fill="url(#armor)"/>
+    <path d="M-11,39 L11,39 L8,47 L-8,47 Z" fill="#1e1b2e"/>
+    <circle cx="-4" cy="43" r="2.2" fill="#fde047" stroke="none"/>
+    <circle cx="4" cy="43" r="2.2" fill="#fde047" stroke="none"/>
+    <path d="M0,17 Q10,5 18,13 Q10,19 4,22 Z" fill="#ef4444"/>
+  </g>
+
+  <!-- Frame 4: attack slash (center 540) -->
+  <g transform="translate(540,0)" stroke="#120f17" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Slash arc glow -->
+    <path d="M-36,42 Q4,-8 46,38 Q12,18 -26,50 Z" fill="#fde047" stroke="#f59e0b" stroke-width="2"/>
+    <path d="M-22,56 Q-32,92 -24,122 L20,122 Q24,92 16,56 Z" fill="url(#cape)"/>
+    <g transform="translate(-12,106) rotate(22)"><rect x="-5" y="0" width="10" height="24" rx="4" fill="#334155"/></g>
+    <g transform="translate(10,106) rotate(-14)"><rect x="-5" y="0" width="10" height="24" rx="4" fill="#334155"/></g>
+    <path d="M-19,56 L19,56 L15,108 L-15,108 Z" fill="url(#armor)"/>
+    <path d="M-15,88 L15,88 L15,96 L-15,96 Z" fill="#b45309"/>
+    <ellipse cx="-20" cy="64" rx="10" ry="8" fill="#cbd5e1"/>
+    <ellipse cx="18" cy="56" rx="10" ry="8" fill="#cbd5e1"/>
+    <g transform="translate(18,52) rotate(-38)">
+      <polygon points="0,-64 7,-48 5,0 -5,0 -7,-48" fill="#fef08a"/>
+      <rect x="-11" y="0" width="22" height="6" rx="2" fill="#eab308"/>
+      <rect x="-3" y="6" width="6" height="14" rx="2" fill="#7c2d12"/>
+    </g>
+    <path d="M-16,38 C-16,18 16,18 16,38 L14,54 L-14,54 Z" fill="url(#armor)"/>
+    <path d="M-11,40 L11,40 L8,48 L-8,48 Z" fill="#1e1b2e"/>
+    <circle cx="-4" cy="44" r="2.5" fill="#fef08a" stroke="none"/>
+    <circle cx="4" cy="44" r="2.5" fill="#fef08a" stroke="none"/>
+    <path d="M0,18 Q10,4 20,11 Q11,18 4,22 Z" fill="#ef4444"/>
+  </g>
+
+  <!-- Frame 5: cheer (center 660) -->
+  <g transform="translate(660,0)" stroke="#120f17" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-20,52 Q-28,90 -22,120 L22,120 Q28,90 20,52 Z" fill="url(#cape)"/>
+    <rect x="-14" y="102" width="10" height="24" rx="4" fill="#334155"/>
+    <rect x="4" y="102" width="10" height="24" rx="4" fill="#334155"/>
+    <path d="M-19,52 L19,52 L15,104 L-15,104 Z" fill="url(#armor)"/>
+    <path d="M-15,84 L15,84 L15,92 L-15,92 Z" fill="#b45309"/>
+    <rect x="-4" y="82" width="8" height="11" rx="2" fill="#facc15"/>
+    <!-- Arms raised -->
+    <rect x="-27" y="34" width="9" height="28" rx="4" fill="#cbd5e1" transform="rotate(-18 -22 48)"/>
+    <rect x="18" y="34" width="9" height="28" rx="4" fill="#cbd5e1" transform="rotate(18 22 48)"/>
+    <g transform="translate(24,36) rotate(8)">
+      <polygon points="0,-54 6,-42 5,0 -5,0 -6,-42" fill="url(#blade)"/>
+      <rect x="-10" y="0" width="20" height="6" rx="2" fill="#eab308"/>
+      <rect x="-3" y="6" width="6" height="12" rx="2" fill="#7c2d12"/>
+    </g>
+    <path d="M-16,34 C-16,14 16,14 16,34 L14,50 L-14,50 Z" fill="url(#armor)"/>
+    <path d="M-11,36 L11,36 L8,44 L-8,44 Z" fill="#1e1b2e"/>
+    <circle cx="-4" cy="40" r="2.2" fill="#fde047" stroke="none"/>
+    <circle cx="4" cy="40" r="2.2" fill="#fde047" stroke="none"/>
+    <path d="M0,14 Q11,2 20,10 Q11,16 4,19 Z" fill="#ef4444"/>
+  </g>
+</svg>

@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="140" viewBox="0 0 720 140">
+  <defs>
+    <linearGradient id="tunic" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="55%" stop-color="#047857"/>
+      <stop offset="100%" stop-color="#064e3b"/>
+    </linearGradient>
+    <linearGradient id="cloak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#065f46"/>
+      <stop offset="100%" stop-color="#022c22"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Frame 0: idle (center 60) -->
+  <g transform="translate(60,0)" stroke="#120f17" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-18,54 Q-25,92 -18,120 L18,120 Q25,92 18,54 Z" fill="url(#cloak)"/>
+    <rect x="-12" y="106" width="9" height="24" rx="4" fill="#451a03"/>
+    <rect x="3" y="106" width="9" height="24" rx="4" fill="#451a03"/>
+    <path d="M-16,56 L16,56 L14,108 L-14,108 Z" fill="url(#tunic)"/>
+    <path d="M-14,88 L14,88 L14,95 L-14,95 Z" fill="#78350f"/>
+    <rect x="-3" y="87" width="6" height="9" rx="1.5" fill="#facc15"/>
+    <!-- Longbow -->
+    <path d="M22,36 Q38,72 22,108" fill="none" stroke="#d97706" stroke-width="4.5"/>
+    <line x1="22" y1="36" x2="22" y2="108" stroke="#fef3c7" stroke-width="1.6"/>
+    <!-- Hooded head -->
+    <path d="M-17,46 C-18,22 18,22 17,46 L14,56 L-14,56 Z" fill="url(#tunic)"/>
+    <circle cx="0" cy="44" r="10" fill="#fde6d0"/>
+    <circle cx="-3.5" cy="44" r="1.9" fill="#0f172a" stroke="none"/>
+    <circle cx="3.5" cy="44" r="1.9" fill="#0f172a" stroke="none"/>
+    <path d="M12,28 L24,18 L18,32 Z" fill="#facc15"/>
+  </g>
+
+  <!-- Frame 1: walk1 (center 180) -->
+  <g transform="translate(180,0)" stroke="#120f17" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-17,52 Q-28,88 -24,116 L18,118 Q22,88 18,52 Z" fill="url(#cloak)"/>
+    <g transform="translate(-8,104) rotate(20)"><rect x="-4.5" y="0" width="9" height="24" rx="4" fill="#451a03"/></g>
+    <g transform="translate(8,104) rotate(-20)"><rect x="-4.5" y="0" width="9" height="24" rx="4" fill="#291002"/></g>
+    <path d="M-16,54 L16,54 L14,106 L-14,106 Z" fill="url(#tunic)"/>
+    <path d="M-14,86 L14,86 L14,93 L-14,93 Z" fill="#78350f"/>
+    <path d="M22,38 Q38,72 22,106" fill="none" stroke="#d97706" stroke-width="4.5"/>
+    <line x1="22" y1="38" x2="22" y2="106" stroke="#fef3c7" stroke-width="1.6"/>
+    <path d="M-17,44 C-18,20 18,20 17,44 L14,54 L-14,54 Z" fill="url(#tunic)"/>
+    <circle cx="0" cy="42" r="10" fill="#fde6d0"/>
+    <circle cx="-3.5" cy="42" r="1.9" fill="#0f172a" stroke="none"/>
+    <circle cx="3.5" cy="42" r="1.9" fill="#0f172a" stroke="none"/>
+    <path d="M12,26 L24,16 L18,30 Z" fill="#facc15"/>
+  </g>
+
+  <!-- Frame 2: walk2 (center 300) -->
+  <g transform="translate(300,0)" stroke="#120f17" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-18,52 Q-22,88 -18,118 L24,116 Q28,88 17,52 Z" fill="url(#cloak)"/>
+    <g transform="translate(-8,104) rotate(-20)"><rect x="-4.5" y="0" width="9" height="24" rx="4" fill="#291002"/></g>
+    <g transform="translate(8,104) rotate(20)"><rect x="-4.5" y="0" width="9" height="24" rx="4" fill="#451a03"/></g>
+    <path d="M-16,54 L16,54 L14,106 L-14,106 Z" fill="url(#tunic)"/>
+    <path d="M-14,86 L14,86 L14,93 L-14,93 Z" fill="#78350f"/>
+    <path d="M22,38 Q38,72 22,106" fill="none" stroke="#d97706" stroke-width="4.5"/>
+    <line x1="22" y1="38" x2="22" y2="106" stroke="#fef3c7" stroke-width="1.6"/>
+    <path d="M-17,44 C-18,20 18,20 17,44 L14,54 L-14,54 Z" fill="url(#tunic)"/>
+    <circle cx="0" cy="42" r="10" fill="#fde6d0"/>
+    <circle cx="-3.5" cy="42" r="1.9" fill="#0f172a" stroke="none"/>
+    <circle cx="3.5" cy="42" r="1.9" fill="#0f172a" stroke="none"/>
+    <path d="M12,26 L24,16 L18,30 Z" fill="#facc15"/>
+  </g>
+
+  <!-- Frame 3: stand (center 420) -->
+  <g transform="translate(420,0)" stroke="#120f17" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-19,54 Q-26,92 -19,120 L19,120 Q26,92 19,54 Z" fill="url(#cloak)"/>
+    <rect x="-13" y="106" width="9" height="24" rx="4" fill="#451a03"/>
+    <rect x="4" y="106" width="9" height="24" rx="4" fill="#451a03"/>
+    <path d="M-17,56 L17,56 L15,108 L-15,108 Z" fill="url(#tunic)"/>
+    <path d="M-15,88 L15,88 L15,95 L-15,95 Z" fill="#78350f"/>
+    <path d="M22,34 Q40,70 22,106" fill="none" stroke="#d97706" stroke-width="4.5"/>
+    <line x1="22" y1="34" x2="22" y2="106" stroke="#fef3c7" stroke-width="1.6"/>
+    <path d="M-17,46 C-18,22 18,22 17,46 L14,56 L-14,56 Z" fill="url(#tunic)"/>
+    <circle cx="0" cy="44" r="10" fill="#fde6d0"/>
+    <circle cx="-3.5" cy="44" r="1.9" fill="#047857" stroke="none"/>
+    <circle cx="3.5" cy="44" r="1.9" fill="#047857" stroke="none"/>
+    <path d="M12,28 L24,18 L18,32 Z" fill="#facc15"/>
+  </g>
+
+  <!-- Frame 4: attack bow shot (center 540) -->
+  <g transform="translate(540,0)" stroke="#120f17" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-20,56 Q-28,92 -20,120 L18,120 Q24,92 16,56 Z" fill="url(#cloak)"/>
+    <rect x="-14" y="106" width="9" height="24" rx="4" fill="#451a03"/>
+    <rect x="5" y="106" width="9" height="24" rx="4" fill="#451a03"/>
+    <path d="M-17,56 L17,56 L15,108 L-15,108 Z" fill="url(#tunic)"/>
+    <!-- Drawn bow upward -->
+    <path d="M-10,28 Q16,10 38,32" fill="none" stroke="#d97706" stroke-width="4.5"/>
+    <path d="M-10,28 L12,48 L38,32" fill="none" stroke="#fef3c7" stroke-width="1.8"/>
+    <!-- Glowing golden arrow -->
+    <line x1="12" y1="48" x2="18" y2="6" stroke="#fde047" stroke-width="3.6"/>
+    <polygon points="18,2 12,13 24,13" fill="#fef08a" stroke="#ca8a04" stroke-width="1.5"/>
+    <path d="M-17,46 C-18,22 18,22 17,46 L14,56 L-14,56 Z" fill="url(#tunic)"/>
+    <circle cx="0" cy="44" r="10" fill="#fde6d0"/>
+    <circle cx="-3.5" cy="44" r="2.2" fill="#facc15" stroke="none"/>
+    <circle cx="3.5" cy="44" r="2.2" fill="#facc15" stroke="none"/>
+  </g>
+
+  <!-- Frame 5: cheer (center 660) -->
+  <g transform="translate(660,0)" stroke="#120f17" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-18,52 Q-25,88 -18,116 L18,116 Q25,88 18,52 Z" fill="url(#cloak)"/>
+    <rect x="-12" y="102" width="9" height="24" rx="4" fill="#451a03"/>
+    <rect x="3" y="102" width="9" height="24" rx="4" fill="#451a03"/>
+    <path d="M-16,52 L16,52 L14,104 L-14,104 Z" fill="url(#tunic)"/>
+    <path d="M-14,84 L14,84 L14,91 L-14,91 Z" fill="#78350f"/>
+    <rect x="-25" y="34" width="8" height="26" rx="4" fill="#059669" transform="rotate(-18 -20 46)"/>
+    <rect x="17" y="34" width="8" height="26" rx="4" fill="#059669" transform="rotate(18 20 46)"/>
+    <path d="M18,12 Q36,30 22,52" fill="none" stroke="#d97706" stroke-width="4.5"/>
+    <path d="M-17,42 C-18,18 18,18 17,42 L14,52 L-14,52 Z" fill="url(#tunic)"/>
+    <circle cx="0" cy="40" r="10" fill="#fde6d0"/>
+    <circle cx="-3.5" cy="40" r="1.9" fill="#0f172a" stroke="none"/>
+    <circle cx="3.5" cy="40" r="1.9" fill="#0f172a" stroke="none"/>
+    <path d="M12,24 L24,14 L18,28 Z" fill="#facc15"/>
+  </g>
+</svg>

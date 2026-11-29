@@ -17,16 +17,45 @@
     return { url, kind: 'none', ready: false, missing: false, w: 0, h: 0, draw() {} };
   }
 
+  function makeGpuCanvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w));
+    c.height = Math.max(1, Math.round(h));
+    return c;
+  }
+
+  function upgradeBitmap(canvas, assign) {
+    if (typeof createImageBitmap !== 'function') return;
+    createImageBitmap(canvas).then((bmp) => assign(bmp)).catch(() => {});
+  }
+
   function image(url) {
     const d = base(url);
     d.kind = 'image';
+    const isSvg = extOf(url) === 'svg';
     const img = new Image();
-    img.onload = () => { d.ready = true; d.w = img.naturalWidth; d.h = img.naturalHeight; d.img = img; };
+    img.onload = () => {
+      d.w = img.naturalWidth || img.width || 1;
+      d.h = img.naturalHeight || img.height || 1;
+      d.img = img;
+      // Ảnh SVG nếu vẽ trực tiếp nhiều lần mỗi khung sẽ bị trình duyệt dựng lại vector trên CPU;
+      // raster hoá 1 lần sang canvas GPU / ImageBitmap để tăng tốc 10–30x khi phòng đông.
+      if (isSvg && d.w > 0 && d.h > 0) {
+        const c = makeGpuCanvas(d.w, d.h);
+        const g = c.getContext('2d');
+        if (g) {
+          g.drawImage(img, 0, 0, c.width, c.height);
+          d.raster = c;
+          upgradeBitmap(c, (bmp) => { d.bmp = bmp; });
+        }
+      }
+      d.ready = true;
+    };
     img.onerror = () => { d.missing = true; };
     img.src = url;
     d.draw = (ctx, x, y, w, h, o = {}) => {
       if (!d.ready) return;
-      drawWith(ctx, img, 0, 0, d.w, d.h, x, y, w ?? d.w, h ?? d.h, o);
+      drawWith(ctx, d.bmp || d.raster || img, 0, 0, d.w, d.h, x, y, w ?? d.w, h ?? d.h, o);
     };
     return d;
   }
@@ -151,20 +180,38 @@
     const key = `${url}#${frames}`;
     if (cache.has(key)) return cache.get(key);
     const src = get(url);
-    const s = { url, frames, ready: false, missing: false, boxes: [], src };
+    const s = { url, frames, ready: false, missing: false, boxes: [], src, w: 0, h: 0, raster: null, rasterFlip: null, bmp: null, bmpFlip: null };
     const prepare = () => {
       if (src.missing) { s.missing = true; return; }
       if (!src.ready) return void setTimeout(prepare, 80);
       const fw = src.w / frames, fh = src.h;
+      s.w = src.w; s.h = src.h;
       s.frameW = fw; s.frameH = fh;
       if (src.kind === 'image') {
-        const c = document.createElement('canvas');
-        c.width = src.w; c.height = src.h;
-        const g = c.getContext('2d', { willReadFrequently: true });
-        g.drawImage(src.img, 0, 0);
+        const readCanvas = makeGpuCanvas(src.w, src.h);
+        const rg = readCanvas.getContext('2d', { willReadFrequently: true });
+        rg.drawImage(src.raster || src.img, 0, 0);
         let data = null;
-        try { data = g.getImageData(0, 0, c.width, c.height).data; } catch {}
-        for (let i = 0; i < frames; i++) s.boxes.push(data ? trim(data, c.width, Math.round(i * fw), 0, Math.round(fw), fh) : { x: i * fw, y: 0, w: fw, h: fh });
+        try { data = rg.getImageData(0, 0, readCanvas.width, readCanvas.height).data; } catch {}
+        for (let i = 0; i < frames; i++) s.boxes.push(data ? trim(data, readCanvas.width, Math.round(i * fw), 0, Math.round(fw), fh) : { x: i * fw, y: 0, w: fw, h: fh });
+
+        // Tạo 2 bản texture GPU (thuận & lật ngang sẵn) để vẽ 400 nhân vật không cần save/scale/restore hay dựng lại SVG
+        const raster = makeGpuCanvas(src.w, src.h);
+        const g = raster.getContext('2d');
+        if (g) {
+          g.drawImage(src.raster || src.img, 0, 0, raster.width, raster.height);
+          s.raster = raster;
+          upgradeBitmap(raster, (bmp) => { s.bmp = bmp; });
+        }
+        const rasterFlip = makeGpuCanvas(src.w, src.h);
+        const gf = rasterFlip.getContext('2d');
+        if (gf) {
+          gf.translate(rasterFlip.width, 0);
+          gf.scale(-1, 1);
+          gf.drawImage(raster, 0, 0);
+          s.rasterFlip = rasterFlip;
+          upgradeBitmap(rasterFlip, (bmp) => { s.bmpFlip = bmp; });
+        }
       } else {
         for (let i = 0; i < frames; i++) s.boxes.push({ x: i * fw, y: 0, w: fw, h: fh });
       }
@@ -177,9 +224,29 @@
       const b = s.boxes[Math.max(0, Math.min(frames - 1, i | 0))];
       const k = height / (o.refH || b.h);
       const w = b.w * k, h = b.h * k;
-      const img = src.kind === 'gif' ? src.frameAt(o.t)?.bmp : src.kind === 'video' ? src.el : src.img;
+      const dx = cx - w / 2, dy = baseY - h;
+      if (src.kind === 'image') {
+        const simple = o.alpha == null && !o.blend;
+        if (o.flip) {
+          const flipSrc = s.bmpFlip || s.rasterFlip;
+          if (flipSrc) {
+            const sx = s.w - b.x - b.w;
+            if (simple) ctx.drawImage(flipSrc, sx, b.y, b.w, b.h, dx, dy, w, h);
+            else drawWith(ctx, flipSrc, sx, b.y, b.w, b.h, dx, dy, w, h, { alpha: o.alpha, blend: o.blend });
+            return true;
+          }
+        } else {
+          const normSrc = s.bmp || s.raster || src.bmp || src.raster || src.img;
+          if (normSrc) {
+            if (simple) ctx.drawImage(normSrc, b.x, b.y, b.w, b.h, dx, dy, w, h);
+            else drawWith(ctx, normSrc, b.x, b.y, b.w, b.h, dx, dy, w, h, o);
+            return true;
+          }
+        }
+      }
+      const img = src.kind === 'gif' ? src.frameAt(o.t)?.bmp : src.kind === 'video' ? src.el : (s.bmp || s.raster || src.img);
       if (!img) return false;
-      drawWith(ctx, img, b.x, b.y, b.w, b.h, cx - w / 2, baseY - h, w, h, o);
+      drawWith(ctx, img, b.x, b.y, b.w, b.h, dx, dy, w, h, o);
       return true;
     };
     cache.set(key, s);

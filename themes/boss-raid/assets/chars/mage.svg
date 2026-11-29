@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="140" viewBox="0 0 720 140">
+  <defs>
+    <linearGradient id="robe" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="55%" stop-color="#1d4ed8"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="hat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <radialGradient id="orb" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="45%" stop-color="#67e8f9"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Frame 0: idle (center 60) -->
+  <g transform="translate(60,0)" stroke="#120f17" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-18,58 L18,58 L24,126 L-24,126 Z" fill="url(#robe)"/>
+    <path d="M-8,58 L8,58 L10,126 L-10,126 Z" fill="#eab308" opacity="0.28" stroke="none"/>
+    <path d="M-21,116 L21,116 L23,125 L-23,125 Z" fill="#eab308"/>
+    <path d="M-19,60 L-28,90 L-16,94 L-12,72 Z" fill="#2563eb"/>
+    <path d="M19,60 L28,90 L16,94 L12,72 Z" fill="#2563eb"/>
+    <!-- Staff -->
+    <line x1="27" y1="34" x2="27" y2="128" stroke="#78350f" stroke-width="5"/>
+    <circle cx="27" cy="28" r="9" fill="url(#orb)"/>
+    <!-- Head & Hat -->
+    <circle cx="0" cy="46" r="13" fill="#fde6d0"/>
+    <circle cx="-4" cy="47" r="2" fill="#0f172a" stroke="none"/>
+    <circle cx="4" cy="47" r="2" fill="#0f172a" stroke="none"/>
+    <ellipse cx="0" cy="36" rx="25" ry="6" fill="url(#hat)"/>
+    <path d="M-15,35 L-2,6 L14,35 Z" fill="url(#hat)"/>
+    <path d="M-12,33 L12,33" stroke="#facc15" stroke-width="3.2"/>
+  </g>
+
+  <!-- Frame 1: walk1 (center 180) -->
+  <g transform="translate(180,0)" stroke="#120f17" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-18,56 L18,56 L22,124 L-26,124 Z" fill="url(#robe)"/>
+    <path d="M-22,114 L20,114 L22,123 L-25,123 Z" fill="#eab308"/>
+    <path d="M-18,58 L-30,86 L-18,92 L-12,70 Z" fill="#2563eb"/>
+    <path d="M18,58 L28,84 L16,90 L12,70 Z" fill="#2563eb"/>
+    <g transform="translate(26,80) rotate(12)">
+      <line x1="0" y1="-48" x2="0" y2="44" stroke="#78350f" stroke-width="5"/>
+      <circle cx="0" cy="-54" r="9" fill="url(#orb)"/>
+    </g>
+    <circle cx="0" cy="44" r="13" fill="#fde6d0"/>
+    <circle cx="-4" cy="45" r="2" fill="#0f172a" stroke="none"/>
+    <circle cx="4" cy="45" r="2" fill="#0f172a" stroke="none"/>
+    <ellipse cx="0" cy="34" rx="25" ry="6" fill="url(#hat)"/>
+    <path d="M-15,33 L-4,4 L14,33 Z" fill="url(#hat)"/>
+    <path d="M-12,31 L12,31" stroke="#facc15" stroke-width="3.2"/>
+  </g>
+
+  <!-- Frame 2: walk2 (center 300) -->
+  <g transform="translate(300,0)" stroke="#120f17" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-18,56 L18,56 L26,124 L-22,124 Z" fill="url(#robe)"/>
+    <path d="M-20,114 L23,114 L25,123 L-22,123 Z" fill="#eab308"/>
+    <path d="M-18,58 L-28,84 L-16,90 L-12,70 Z" fill="#2563eb"/>
+    <path d="M18,58 L30,86 L18,92 L12,70 Z" fill="#2563eb"/>
+    <g transform="translate(26,80) rotate(-10)">
+      <line x1="0" y1="-48" x2="0" y2="44" stroke="#78350f" stroke-width="5"/>
+      <circle cx="0" cy="-54" r="9" fill="url(#orb)"/>
+    </g>
+    <circle cx="0" cy="44" r="13" fill="#fde6d0"/>
+    <circle cx="-4" cy="45" r="2" fill="#0f172a" stroke="none"/>
+    <circle cx="4" cy="45" r="2" fill="#0f172a" stroke="none"/>
+    <ellipse cx="0" cy="34" rx="25" ry="6" fill="url(#hat)"/>
+    <path d="M-15,33 L1,4 L15,33 Z" fill="url(#hat)"/>
+    <path d="M-12,31 L12,31" stroke="#facc15" stroke-width="3.2"/>
+  </g>
+
+  <!-- Frame 3: stand (center 420) -->
+  <g transform="translate(420,0)" stroke="#120f17" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-19,58 L19,58 L25,126 L-25,126 Z" fill="url(#robe)"/>
+    <path d="M-22,116 L22,116 L24,125 L-24,125 Z" fill="#eab308"/>
+    <path d="M-19,60 L-29,88 L-17,92 L-12,72 Z" fill="#2563eb"/>
+    <path d="M19,60 L29,88 L17,92 L12,72 Z" fill="#2563eb"/>
+    <line x1="27" y1="30" x2="27" y2="128" stroke="#78350f" stroke-width="5"/>
+    <circle cx="27" cy="24" r="10" fill="url(#orb)"/>
+    <circle cx="0" cy="46" r="13" fill="#fde6d0"/>
+    <circle cx="-4" cy="47" r="2" fill="#0284c7" stroke="none"/>
+    <circle cx="4" cy="47" r="2" fill="#0284c7" stroke="none"/>
+    <ellipse cx="0" cy="36" rx="26" ry="6" fill="url(#hat)"/>
+    <path d="M-15,35 L0,5 L15,35 Z" fill="url(#hat)"/>
+    <path d="M-12,33 L12,33" stroke="#facc15" stroke-width="3.2"/>
+  </g>
+
+  <!-- Frame 4: attack cast (center 540) -->
+  <g transform="translate(540,0)" stroke="#120f17" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Arcane burst -->
+    <circle cx="24" cy="22" r="20" fill="#67e8f9" opacity="0.35" stroke="none"/>
+    <path d="M-19,58 L19,58 L26,126 L-26,126 Z" fill="url(#robe)"/>
+    <path d="M-22,116 L22,116 L24,125 L-24,125 Z" fill="#eab308"/>
+    <path d="M-18,62 L-30,44 L-18,40 L-10,64 Z" fill="#2563eb"/>
+    <path d="M18,62 L30,42 L18,38 L10,64 Z" fill="#2563eb"/>
+    <line x1="25" y1="26" x2="22" y2="122" stroke="#78350f" stroke-width="5"/>
+    <circle cx="25" cy="20" r="12" fill="url(#orb)"/>
+    <circle cx="0" cy="46" r="13" fill="#fde6d0"/>
+    <circle cx="-4" cy="47" r="2.4" fill="#38bdf8" stroke="none"/>
+    <circle cx="4" cy="47" r="2.4" fill="#38bdf8" stroke="none"/>
+    <ellipse cx="0" cy="36" rx="26" ry="6" fill="url(#hat)"/>
+    <path d="M-15,35 L-3,4 L15,35 Z" fill="url(#hat)"/>
+    <path d="M-12,33 L12,33" stroke="#facc15" stroke-width="3.2"/>
+  </g>
+
+  <!-- Frame 5: cheer (center 660) -->
+  <g transform="translate(660,0)" stroke="#120f17" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-18,54 L18,54 L24,122 L-24,122 Z" fill="url(#robe)"/>
+    <path d="M-21,112 L21,112 L23,121 L-23,121 Z" fill="#eab308"/>
+    <path d="M-16,58 L-29,34 L-17,31 L-10,58 Z" fill="#2563eb"/>
+    <path d="M16,58 L29,34 L17,31 L10,58 Z" fill="#2563eb"/>
+    <line x1="26" y1="18" x2="26" y2="110" stroke="#78350f" stroke-width="5"/>
+    <circle cx="26" cy="14" r="10" fill="url(#orb)"/>
+    <circle cx="0" cy="42" r="13" fill="#fde6d0"/>
+    <circle cx="-4" cy="43" r="2" fill="#0f172a" stroke="none"/>
+    <circle cx="4" cy="43" r="2" fill="#0f172a" stroke="none"/>
+    <ellipse cx="0" cy="32" rx="25" ry="6" fill="url(#hat)"/>
+    <path d="M-15,31 L0,2 L15,31 Z" fill="url(#hat)"/>
+    <path d="M-12,29 L12,29" stroke="#facc15" stroke-width="3.2"/>
+  </g>
+</svg>

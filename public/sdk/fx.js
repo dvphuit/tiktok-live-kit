@@ -17,6 +17,70 @@
   const emitters = new Map();
   const W = () => window.Kit.W || 1080, H = () => window.Kit.H || 1920;
 
+  // Giới hạn tổng số hạt đồng thời + Object Pool hạt để chống tụt FPS khi phòng đông người thả tim / tặng quà
+  const MAX_PARTICLES = 280;
+  let particleCount = 0;
+  const particlePool = [];
+  const layerBuckets = Object.create(null);
+
+  function acquireParticle() {
+    if (particlePool.length > 0) return particlePool.pop();
+    return { type: 'particle', p: null, born: 0, life: 0, x: 0, y: 0, vx: 0, vy: 0, size: 0, rot: 0, vr: 0, color: '', phase: 0, image: null };
+  }
+  function releaseParticle(it) {
+    it.p = null;
+    it.image = null;
+    if (particlePool.length < MAX_PARTICLES + 64) particlePool.push(it);
+  }
+  function removeItemAt(i) {
+    const it = items[i];
+    const last = items.length - 1;
+    if (i !== last) items[i] = items[last];
+    items.pop();
+    if (it.type === 'particle') {
+      particleCount = Math.max(0, particleCount - 1);
+      releaseParticle(it);
+    }
+  }
+
+  // Cache sprite offscreen cho hạt phát sáng & trái tim (thay thế ctx.shadowBlur & bezierCurveTo mỗi khung hình)
+  const glowDotCache = new Map();
+  const heartSpriteCache = new Map();
+  function getGlowDot(c) {
+    const key = c || '255,255,255';
+    let cv = glowDotCache.get(key);
+    if (cv) return cv;
+    cv = document.createElement('canvas');
+    cv.width = 32; cv.height = 32;
+    const g = cv.getContext('2d');
+    if (g) {
+      const gr = g.createRadialGradient(16, 16, 1, 16, 16, 16);
+      gr.addColorStop(0, 'rgba(255,255,255,0.95)');
+      gr.addColorStop(0.32, `rgba(${key},0.85)`);
+      gr.addColorStop(1, `rgba(${key},0)`);
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 32, 32);
+    }
+    if (glowDotCache.size >= 48) glowDotCache.clear();
+    glowDotCache.set(key, cv);
+    return cv;
+  }
+  function getHeartSprite(c) {
+    const key = c || '255,70,110';
+    let cv = heartSpriteCache.get(key);
+    if (cv) return cv;
+    cv = document.createElement('canvas');
+    cv.width = 36; cv.height = 36;
+    const g = cv.getContext('2d');
+    if (g) {
+      g.fillStyle = `rgb(${key})`;
+      heart(g, 18, 4, 28);
+    }
+    if (heartSpriteCache.size >= 24) heartSpriteCache.clear();
+    heartSpriteCache.set(key, cv);
+    return cv;
+  }
+
   // ---------- Kiểu hạt mặc định ----------
   const PRESETS = {
     smoke:    { life: [3200, 4600], size: [10, 15], grow: 2.2, vy: [-80, -55], vx: [-6, 6], sway: 6, alpha: 0.6, color: '255,252,246', shape: 'puff', layer: 'front' },
@@ -33,23 +97,43 @@
     star:     { life: [900, 1800], size: [8, 14], vy: [-60, -10], vx: [-30, 30], alpha: 1, shape: 'star', color: '255,230,140', glow: true, blend: 'lighter', twinkle: true },
   };
 
+  const FIREWORK_P = { shape: 'dot', glow: true, blend: 'lighter', alpha: 1, gravity: 90, drag: 0.985 };
+  const FOUNTAIN_P = { shape: 'streak', glow: false, blend: 'lighter', alpha: 1, gravity: 520 };
+
   /** Thêm hoặc ghi đè kiểu hạt (theme tự định nghĩa, ví dụ bong bóng xà phòng có ảnh riêng). */
   function preset(name, cfg) { PRESETS[name] = { ...(PRESETS[name] || {}), ...cfg }; }
 
   const pickR = (v) => (Array.isArray(v) ? rand(v[0], v[1]) : v ?? 0);
 
   function emit(name, o = {}) {
+    const budget = MAX_PARTICLES - particleCount;
+    if (budget <= 0) return;
     const p = { ...(PRESETS[name] || PRESETS.spark), ...o };
-    const n = Math.min(400, o.count ?? 1);
+    const want = Math.min(200, o.count ?? 1);
+    const n = Math.min(want, budget);
     const k = o.strong ? 1.4 : 1;
+    const baseT = performance.now();
+    const ox = o.x ?? W() / 2, oy = o.y ?? H() / 2;
+    const spX = o.spread ?? 10, spY = (o.spreadY ?? spX) / 2;
+    const sc = (o.scale ?? 1) * k;
+    const img = o.image ? A().get(o.image) : p.image ? A().get(p.image) : null;
     for (let i = 0; i < n; i++) {
-      items.push({
-        type: 'particle', p, born: performance.now() + (o.stagger ? i * o.stagger : 0),
-        life: pickR(p.life), x: (o.x ?? W() / 2) + rand(-(o.spread ?? 10), o.spread ?? 10), y: (o.y ?? H() / 2) + rand(-(o.spreadY ?? o.spread ?? 10) / 2, (o.spreadY ?? o.spread ?? 10) / 2),
-        vx: pickR(p.vx) * k, vy: pickR(p.vy) * k, size: pickR(p.size) * (o.scale ?? 1) * k, rot: rand(0, 6.28), vr: pickR(p.spin),
-        color: p.palette ? p.palette[(Math.random() * p.palette.length) | 0] : p.color, phase: rand(0, 6.28),
-        image: o.image ? A().get(o.image) : p.image ? A().get(p.image) : null,
-      });
+      const it = acquireParticle();
+      it.p = p;
+      it.born = baseT + (o.stagger ? i * o.stagger : 0);
+      it.life = pickR(p.life);
+      it.x = ox + rand(-spX, spX);
+      it.y = oy + rand(-spY, spY);
+      it.vx = pickR(p.vx) * k;
+      it.vy = pickR(p.vy) * k;
+      it.size = pickR(p.size) * sc;
+      it.rot = rand(0, 6.28);
+      it.vr = pickR(p.spin);
+      it.color = p.palette ? p.palette[(Math.random() * p.palette.length) | 0] : p.color;
+      it.phase = rand(0, 6.28);
+      it.image = img;
+      items.push(it);
+      particleCount++;
     }
   }
 
@@ -57,9 +141,10 @@
   function stop(id) { emitters.delete(id); }
 
   function rain(name, o = {}) {
-    const count = o.count ?? 40, dur = o.duration ?? 3000;
+    const count = Math.min(120, o.count ?? 40), dur = o.duration ?? 3000;
+    const baseT = performance.now();
     for (let i = 0; i < count; i++) {
-      items.push({ type: 'delay', at: performance.now() + Math.random() * dur, fn: () => emit(name, { ...o, count: 1, x: rand(o.x0 ?? 0, o.x1 ?? W()), y: rand(-80, -10), spread: 0 }) });
+      items.push({ type: 'delay', at: baseT + Math.random() * dur, fn: () => emit(name, { ...o, count: 1, x: rand(o.x0 ?? 0, o.x1 ?? W()), y: rand(-80, -10), spread: 0 }) });
     }
   }
 
@@ -98,17 +183,27 @@
 
   /** Pháo hoa nhiều màu + pháo lạnh sân khấu (vòi phun tia sáng) bắn từng cặp. */
   function fireworks(o = {}) {
-    const bursts = o.bursts ?? 4, now = performance.now();
+    const bursts = Math.min(8, o.bursts ?? 4), now = performance.now();
     for (let i = 0; i < bursts; i++) {
       items.push({ type: 'delay', at: now + i * 450 + Math.random() * 200, fn: () => {
+        const budget = MAX_PARTICLES - particleCount;
+        if (budget <= 0) return;
+        const count = Math.min(48, budget);
         const x = rand(160, W() - 160), y = rand(180, H() * 0.42), hue = Math.random() * 360;
-        for (let k = 0; k < 70; k++) {
-          const a = (k / 70) * 6.283, sp = rand(180, 360);
-          items.push({ type: 'particle', p: { shape: 'dot', glow: true, blend: 'lighter', alpha: 1, gravity: 90, drag: 0.985 }, born: performance.now(), life: rand(1100, 1700), x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, size: rand(2, 4), color: hsl(hue + rand(-20, 20)), phase: 0, rot: 0, vr: 0 });
+        const t0 = performance.now();
+        const c1 = hsl(hue), c2 = hsl(hue + 22);
+        for (let k = 0; k < count; k++) {
+          const a = (k / count) * 6.283, sp = rand(180, 360);
+          const it = acquireParticle();
+          it.p = FIREWORK_P; it.born = t0; it.life = rand(1000, 1550);
+          it.x = x; it.y = y; it.vx = Math.cos(a) * sp; it.vy = Math.sin(a) * sp;
+          it.size = rand(2.5, 4.5); it.color = k & 1 ? c1 : c2; it.phase = 0; it.rot = 0; it.vr = 0; it.image = null;
+          items.push(it);
+          particleCount++;
         }
       } });
     }
-    const fountains = o.fountains ?? 2;
+    const fountains = Math.min(4, o.fountains ?? 2);
     for (let i = 0; i < fountains; i++) {
       const xs = [W() * 0.12, W() * 0.88, W() * 0.3, W() * 0.7];
       const x = xs[i % xs.length], y = o.fountainY ?? H() * 0.62;
@@ -124,20 +219,32 @@
     bar(t = performance.now()) { return this.bpm ? Math.floor((((t - this.start) / 60000) * this.bpm) / 4) : 0; },
   };
 
-  // ---------- Cập nhật + vẽ ----------
+  // ---------- Cập nhật + gom theo layer 1 lần mỗi khung hình ----------
+  const shakeItems = [];
   function update(dt, now) {
     for (const [, e] of emitters) {
       e.acc += dt;
       const every = e.o.every ?? 100;
+      if (e.acc > every * 4) e.acc = every * 4;
       while (e.acc >= every) { e.acc -= every; emit(e.name, { ...e.o, count: e.o.count ?? 1 }); }
     }
+    for (const k in layerBuckets) layerBuckets[k].length = 0;
+    shakeItems.length = 0;
+
     const s = dt / 1000;
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i];
-      if (it.type === 'delay') { if (now >= it.at) { items.splice(i, 1); it.fn(); } continue; }
+      if (it.type === 'delay') {
+        if (now >= it.at) {
+          const fn = it.fn;
+          removeItemAt(i);
+          fn();
+        }
+        continue;
+      }
       const age = now - it.born - (it.delay || 0);
       if (age < 0) continue;
-      if (age > it.life) { items.splice(i, 1); continue; }
+      if (age > it.life) { removeItemAt(i); continue; }
       if (it.type === 'particle') {
         const p = it.p;
         it.vy += (p.gravity || 0) * s;
@@ -145,12 +252,28 @@
         it.x += (it.vx + (p.sway ? Math.sin(now / 600 + it.phase) * p.sway : 0)) * s;
         it.y += it.vy * s;
         it.rot += (it.vr || 0) * s;
+        const lay = p.layer || 'front';
+        (layerBuckets[lay] ||= []).push(it);
       } else if (it.type === 'fountain') {
         it.acc += dt;
-        while (it.acc > 18) {
-          it.acc -= 18;
-          items.push({ type: 'particle', p: { shape: 'streak', glow: true, blend: 'lighter', alpha: 1, gravity: 520 }, born: now, life: rand(900, 1400), x: it.x + rand(-6, 6), y: it.y, vx: rand(-70, 70), vy: rand(-760, -560), size: rand(2, 3.5), color: Math.random() < 0.5 ? '255,244,200' : '255,200,90', phase: 0, rot: 0, vr: 0 });
+        while (it.acc > 28) {
+          it.acc -= 28;
+          if (particleCount < MAX_PARTICLES) {
+            const pt = acquireParticle();
+            pt.p = FOUNTAIN_P; pt.born = now; pt.life = rand(850, 1300);
+            pt.x = it.x + rand(-6, 6); pt.y = it.y; pt.vx = rand(-70, 70); pt.vy = rand(-760, -560);
+            pt.size = rand(2.5, 4); pt.color = Math.random() < 0.5 ? '255,244,200' : '255,200,90';
+            pt.phase = 0; pt.rot = 0; pt.vr = 0; pt.image = null;
+            items.push(pt);
+            particleCount++;
+            (layerBuckets.front ||= []).push(pt);
+          }
         }
+      } else if (it.type === 'shake') {
+        shakeItems.push(it);
+      } else {
+        const lay = it.layer || 'front';
+        (layerBuckets[lay] ||= []).push(it);
       }
     }
   }
@@ -158,22 +281,71 @@
   /** Độ rung màn hình hiện tại (scene cộng vào camera). */
   function shakeOffset(now) {
     let x = 0, y = 0;
-    for (const it of items) if (it.type === 'shake') { const k = 1 - (now - it.born) / it.life; if (k > 0) { x += (Math.random() - 0.5) * it.amp * k; y += (Math.random() - 0.5) * it.amp * k; } }
+    for (let i = 0; i < shakeItems.length; i++) {
+      const it = shakeItems[i];
+      const k = 1 - (now - it.born) / it.life;
+      if (k > 0) { x += (Math.random() - 0.5) * it.amp * k; y += (Math.random() - 0.5) * it.amp * k; }
+    }
     return { x, y };
   }
 
   function draw(ctx, layer, now) {
-    for (const it of items) {
-      if (it.type === 'delay' || it.type === 'shake' || it.type === 'fountain') continue;
+    const list = layerBuckets[layer];
+    if (!list || list.length === 0) return;
+    ctx.save();
+    let curBlend = 'source-over';
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
       const age = now - it.born - (it.delay || 0);
       if (age < 0) continue;
       const k = age / it.life;
-      const lay = it.type === 'particle' ? (it.p.layer || 'front') : it.layer;
-      if (lay !== layer) continue;
+      if (k > 1) continue;
+      if (it.type === 'particle') {
+        const p = it.p;
+        const shape = p.shape || 'dot';
+        // Fast-path không cần ctx.save/restore cho hạt không xoay (dot, streak, heart)
+        if (!it.image && (shape === 'dot' || shape === 'streak' || shape === 'heart')) {
+          let a = (p.alpha ?? 1) * (1 - k * k * k);
+          if (p.twinkle) a *= 0.5 + 0.5 * Math.sin(now / 120 + it.phase);
+          if (a <= 0.01) continue;
+          const wantBlend = p.blend || 'source-over';
+          if (wantBlend !== curBlend) { ctx.globalCompositeOperation = wantBlend; curBlend = wantBlend; }
+          ctx.globalAlpha = a > 1 ? 1 : a;
+          const sz = it.size * (1 + k * (p.grow || 0));
+          const c = it.color || '255,255,255';
+          if (shape === 'streak') {
+            ctx.strokeStyle = `rgb(${c})`;
+            ctx.lineWidth = sz;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(it.x, it.y);
+            ctx.lineTo(it.x - it.vx * 0.03, it.y - it.vy * 0.03);
+            ctx.stroke();
+          } else if (shape === 'heart') {
+            const spr = getHeartSprite(c);
+            const d = sz * 1.25;
+            ctx.drawImage(spr, it.x - d * 0.5, it.y - d * 0.12, d, d);
+          } else if (p.glow) {
+            const spr = getGlowDot(c);
+            const r = sz * 2.6;
+            ctx.drawImage(spr, it.x - r, it.y - r, r * 2, r * 2);
+          } else {
+            ctx.fillStyle = `rgb(${c})`;
+            ctx.beginPath();
+            ctx.arc(it.x, it.y, sz, 0, 6.283);
+            ctx.fill();
+          }
+          continue;
+        }
+      }
       ctx.save();
+      ctx.globalAlpha = 1;
+      if (curBlend !== 'source-over') ctx.globalCompositeOperation = 'source-over';
       DRAW[it.type]?.(ctx, it, k, now);
       ctx.restore();
+      curBlend = 'source-over';
     }
+    ctx.restore();
   }
 
   const DRAW = {
@@ -191,10 +363,9 @@
         return;
       }
       const c = it.color || '255,255,255';
-      if (p.glow) { ctx.shadowColor = `rgba(${c},1)`; ctx.shadowBlur = sz * 3; }
       switch (p.shape) {
         case 'puff': { const g = ctx.createRadialGradient(it.x, it.y, 0, it.x, it.y, sz); g.addColorStop(0, `rgba(${c},.95)`); g.addColorStop(0.5, `rgba(${c},.45)`); g.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(it.x, it.y, sz, 0, 6.283); ctx.fill(); break; }
-        case 'heart': ctx.fillStyle = `rgb(${c})`; heart(ctx, it.x, it.y, sz); break;
+        case 'heart': { const spr = getHeartSprite(c); const d = sz * 1.25; ctx.drawImage(spr, it.x - d * 0.5, it.y - d * 0.12, d, d); break; }
         case 'petal': ctx.translate(it.x, it.y); ctx.rotate(it.rot); ctx.fillStyle = `rgb(${c})`; ctx.beginPath(); ctx.ellipse(0, 0, sz, sz / 2, 0, 0, 6.283); ctx.fill(); break;
         case 'rect': ctx.translate(it.x, it.y); ctx.rotate(it.rot); ctx.fillStyle = `rgb(${c})`; ctx.fillRect(-sz / 2, -sz / 4, sz, sz / 2); break;
         case 'ring': ctx.strokeStyle = `rgba(${c},.9)`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(it.x, it.y, sz, 0, 6.283); ctx.stroke(); break;
@@ -272,7 +443,6 @@
       const x = it.sx + (it.tx - it.sx) * e, y = it.sy + (it.ty - it.sy) * e - Math.sin(e * Math.PI) * it.arc;
       ctx.globalAlpha = k > 0.85 ? (1 - k) / 0.15 : 1;
       if (it.d?.ready) { const s = it.size * 2; it.d.draw(ctx, x - s / 2, y - s / 2, s, s * it.d.h / it.d.w, { t: now }); return; }
-      ctx.shadowColor = '#ffb3d6'; ctx.shadowBlur = 14;
       for (let i = -2; i <= 2; i++) { ctx.fillStyle = i % 2 ? '#f7a8cb' : '#ec6fa6'; ctx.beginPath(); ctx.ellipse(x + i * it.size * 0.32, y, it.size * 0.28, it.size * 0.6, i * 0.35, 0, 6.283); ctx.fill(); }
       ctx.fillStyle = '#ffd36b'; ctx.beginPath(); ctx.arc(x, y + it.size * 0.15, it.size * 0.16, 0, 6.283); ctx.fill();
     },
@@ -292,5 +462,5 @@
   }
 
   window.Kit = window.Kit || {};
-  window.Kit.fx = { emit, emitter, stop, rain, halo, rays, pillar, text, flash, shake, spotlight, sprite, fly, fireworks, preset, beat, update, draw, shakeOffset, PRESETS, get count() { return items.length; } };
+  window.Kit.fx = { emit, emitter, stop, rain, halo, rays, pillar, text, flash, shake, spotlight, sprite, fly, fireworks, preset, beat, update, draw, shakeOffset, PRESETS, get count() { return items.length; }, get particles() { return particleCount; } };
 })();

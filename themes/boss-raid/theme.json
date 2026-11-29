@@ -1,0 +1,490 @@
+{
+  "name": "Săn Boss Liên Phòng",
+  "description": "Đấu trường 2D săn Boss liên phòng: mọi tương tác đều gây sát thương, thả tim nạp Nộ Khí ×2, gõ lệnh tung chiêu và rút rương báu, tặng quà triệu hồi tuyệt chiêu hạ chuỗi 5 Boss.",
+  "width": 1080,
+  "height": 1920,
+  "settings": [
+    {
+      "id": "bossHpScale",
+      "label": "Độ trâu máu Boss (%)",
+      "type": "range",
+      "min": 50,
+      "max": 300,
+      "step": 25,
+      "default": 100
+    },
+    {
+      "id": "stageTimeLimitSec",
+      "label": "Thời gian săn mỗi Boss (giây)",
+      "type": "range",
+      "min": 60,
+      "max": 600,
+      "step": 30,
+      "default": 180
+    },
+    {
+      "id": "showDamageNumbers",
+      "label": "Hiện số sát thương bay nổi",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "id": "synthSfx",
+      "label": "Âm thanh chiến đấu tích hợp (khi chưa có file SFX)",
+      "type": "toggle",
+      "default": true
+    }
+  ],
+  "actions": [
+    {
+      "id": "slash",
+      "label": "Liên Hoàn Trảm",
+      "icon": "⚔️",
+      "giftName": "Quà nhỏ",
+      "card": "1+ XU",
+      "cardOrder": 2,
+      "effect": "Kiếm quang · +150/món",
+      "description": "Quà nhỏ: phóng kiếm quang chém Boss (150 × số lượng sát thương)",
+      "steps": [
+        { "aura": 0.9 },
+        { "sound": "slash" },
+        { "play": "attack" },
+        { "fx": "emit", "preset": "spark", "at": "head", "count": 12 },
+        { "js": "skillSlash" }
+      ]
+    },
+    {
+      "id": "thunder",
+      "label": "Lôi Đình Kích",
+      "icon": "⚡",
+      "giftName": "Quà vừa",
+      "card": "10+ XU",
+      "cardOrder": 3,
+      "effect": "Sấm sét · +600/xu",
+      "description": "Quà vừa: bước lên bục triệu hồi cột sét giáng xuống Boss (600 × xu sát thương)",
+      "steps": [
+        { "walk": "stage" },
+        { "pose": "stand" },
+        { "aura": 1 },
+        { "sound": "thunder" },
+        { "play": "attack", "times": 2 },
+        { "js": "skillThunder" },
+        { "fx": "shake", "intensity": 12, "duration": 450 },
+        { "fx": "flash", "color": "180,230,255", "strength": 0.25, "duration": 380 },
+        { "walk": "home" },
+        { "pose": "idle" }
+      ]
+    },
+    {
+      "id": "meteor",
+      "label": "Long Viêm Thiên Thạch",
+      "icon": "☄️",
+      "giftName": "Quà lớn",
+      "card": "100+ XU",
+      "cardOrder": 4,
+      "effect": "Mưa lửa · Toàn phòng",
+      "description": "Quà lớn: mưa thiên thạch lửa, pháo hoa và toàn phòng đồng loạt tấn công (1.200 × xu sát thương)",
+      "steps": [
+        { "walk": "stage" },
+        { "pose": "stand" },
+        { "aura": 1.2 },
+        { "sound": "meteor" },
+        { "play": "attack", "times": 2 },
+        { "js": "skillMeteor" },
+        { "fx": "shake", "intensity": 18, "duration": 700 },
+        { "fx": "flash", "color": "255,180,90", "strength": 0.35, "duration": 550 },
+        { "fx": "fireworks", "bursts": 5, "fountains": 2 },
+        { "fx": "rain", "preset": "ember", "count": 90, "duration": 3200 },
+        {
+          "crowd": [
+            { "play": "cheer" }
+          ]
+        },
+        { "walk": "home" },
+        { "pose": "idle" }
+      ]
+    },
+    {
+      "id": "rose-blade",
+      "label": "Kiếm Hoa Xuyên Phá",
+      "icon": "🌹",
+      "giftName": "Hoa Hồng",
+      "card": "1 XU",
+      "cardOrder": 1,
+      "effect": "Chí mạng ×1,5",
+      "description": "Quà riêng Hoa Hồng: phóng bão cánh hoa sắc bén chí mạng ×1,5",
+      "steps": [
+        { "aura": 1 },
+        { "sound": "slash" },
+        { "play": "attack" },
+        { "fx": "emit", "preset": "petal", "at": "head", "count": 18 },
+        { "js": "skillRose" }
+      ]
+    },
+    {
+      "id": "cmd-attack",
+      "label": "Đòn Chém Thường",
+      "icon": "🗡️",
+      "description": "Lệnh chat 'đánh': tung đòn thường gây 80 sát thương",
+      "steps": [
+        { "play": "attack" },
+        { "fx": "emit", "preset": "spark", "at": "head", "count": 8 },
+        { "js": "cmdAttack" }
+      ]
+    },
+    {
+      "id": "cmd-buff",
+      "label": "Hò Reo Cổ Vũ",
+      "icon": "🔥",
+      "description": "Lệnh chat 'buff': cổ vũ đội hình gây 120 sát thương",
+      "steps": [
+        { "aura": 0.85 },
+        { "play": "cheer" },
+        { "fx": "emit", "preset": "star", "at": "head", "count": 14 },
+        { "js": "cmdBuff" }
+      ]
+    },
+    {
+      "id": "cmd-chest",
+      "label": "Mở Rương Báu",
+      "icon": "🧰",
+      "description": "Lệnh chat 'rương báu': mỗi ngày mở 1 rương nhận sát thương thưởng",
+      "steps": [
+        { "aura": 1 },
+        { "play": "cheer" },
+        { "fx": "emit", "preset": "coin", "at": "head", "count": 14 },
+        { "js": "cmdChest" }
+      ]
+    }
+  ],
+  "bigGift": {
+    "steps": [
+      { "spotlight": true, "color": "255,214,120", "duration": 3600 },
+      { "fx": "pillar", "at": "person", "color": "255,214,120", "width": 85, "duration": 2200 },
+      { "fx": "rays", "at": "focus", "color": "255,190,90", "duration": 3600 },
+      { "boost": 1.35, "duration": 4200 }
+    ]
+  },
+  "rules": {
+    "joinMode": "all",
+    "joinKeywords": [
+      "đánh",
+      "chém",
+      "vào trận",
+      "hi"
+    ],
+    "bigGiftCoins": 100,
+    "giftTiers": [
+      {
+        "minCoins": 1,
+        "action": "slash",
+        "label": "Liên Hoàn Trảm"
+      },
+      {
+        "minCoins": 10,
+        "action": "thunder",
+        "label": "Lôi Đình Kích"
+      },
+      {
+        "minCoins": 100,
+        "action": "meteor",
+        "label": "Long Viêm Thiên Thạch"
+      }
+    ],
+    "giftOverrides": [
+      {
+        "giftId": "5655",
+        "names": ["rose", "hoa hồng", "hoa hong"],
+        "action": "rose-blade",
+        "label": "Kiếm Hoa Xuyên Phá"
+      }
+    ],
+    "chatCommands": [
+      {
+        "keywords": ["đánh", "danh", "chém", "chem", "attack"],
+        "match": "contains",
+        "action": "cmd-attack",
+        "label": "Tung đòn đánh",
+        "cooldownMs": 4000
+      },
+      {
+        "keywords": ["buff", "cuồng nộ", "cuong no", "cổ vũ", "co vu"],
+        "match": "contains",
+        "action": "cmd-buff",
+        "label": "Cổ vũ đội hình",
+        "cooldownMs": 8000
+      },
+      {
+        "keywords": ["rương báu", "ruong bau", "bốc rương", "boc ruong", "mở rương", "mo ruong"],
+        "match": "contains",
+        "action": "cmd-chest",
+        "label": "Mở rương báu",
+        "cooldownMs": 5000,
+        "draw": "ruong-bau"
+      }
+    ]
+  },
+  "draws": {
+    "ruong-bau": {
+      "perDay": true,
+      "items": [
+        { "title": "Kiếm Gỉ Sắt", "rarity": "Thường", "bonusDmg": 120, "text": "Lưỡi kiếm cũ nhưng sắc bén, chém thẳng 120 sát thương vào Boss!" },
+        { "title": "Mũi Tên Lửa", "rarity": "Thường", "bonusDmg": 150, "text": "Bắn xuyên giáp lửa gây 150 sát thương cộng thêm!" },
+        { "title": "Bùa Hộ Mệnh Chiến Binh", "rarity": "Thường", "bonusDmg": 180, "text": "Khí thế dâng cao, giáng 180 sát thương chuẩn xác!" },
+        { "title": "Rìu Chiến Liệt Hỏa", "rarity": "Hiếm", "bonusDmg": 280, "text": "Cú bổ rực lửa rung chuyển bệ đá, gây 280 sát thương!" },
+        { "title": "Trượng Lôi Vân", "rarity": "Hiếm", "bonusDmg": 320, "text": "Tia sét xanh nổ tung ngay đỉnh đầu Boss, gây 320 sát thương!" },
+        { "title": "Cung Băng Tuyết", "rarity": "Hiếm", "bonusDmg": 350, "text": "Loạt tên băng sắc lạnh xuyên thủng phòng ngự, gây 350 sát thương!" },
+        { "title": "Linh Hồn Hỏa Phượng", "rarity": "Sử Thi", "bonusDmg": 550, "text": "Ngọn lửa bất diệt quét qua đấu trường, gây 550 sát thương chí mạng!" },
+        { "title": "Thánh Kiếm Quang Minh", "rarity": "Sử Thi", "bonusDmg": 650, "text": "Ánh sáng hoàng kim chém đôi bầu trời, gây 650 sát thương!" },
+        { "title": "Ngọc Rồng Cổ Đại", "rarity": "Sử Thi", "bonusDmg": 750, "text": "Sức mạnh cổ long bùng phát, thổi bay 750 máu Boss!" },
+        { "title": "Lôi Thần Giáng Thế", "rarity": "Thần Thoại", "bonusDmg": 1200, "text": "SIÊU HIẾM! Thiên lôi chín tầng giáng thẳng gây 1.200 sát thương!" },
+        { "title": "Long Viêm Thần Kiếm", "rarity": "Thần Thoại", "bonusDmg": 1500, "text": "SIÊU HIẾM! Nhát chém truyền thuyết khắc tên lên đấu trường, gây 1.500 sát thương!" },
+        { "title": "Vương Miện Sát Long", "rarity": "Thần Thoại", "bonusDmg": 2000, "text": "CỰC PHẨM THẦN THOẠI! Bùng nổ 2.000 sát thương hủy diệt vào Boss!" }
+      ]
+    }
+  },
+  "characters": [
+    {
+      "id": "kiem-si",
+      "label": "Kiếm Sĩ",
+      "keywords": ["kiếm sĩ", "kiem si", "kiếm", "kiem"],
+      "sheet": "assets/chars/swordsman.png",
+      "frames": 6,
+      "scale": 1.04,
+      "walk": [1, 2],
+      "walkUp": [1, 2],
+      "walkDown": [1, 2],
+      "walkSide": [1, 2],
+      "poses": {
+        "idle": 0,
+        "stand": 3,
+        "attack": 4,
+        "cheer": 5
+      },
+      "weight": 1.2
+    },
+    {
+      "id": "phap-su",
+      "label": "Pháp Sư",
+      "keywords": ["pháp sư", "phap su", "phép", "phep"],
+      "sheet": "assets/chars/mage.png",
+      "frames": 6,
+      "scale": 1.08,
+      "walk": [1, 2],
+      "walkUp": [1, 2],
+      "walkDown": [1, 2],
+      "walkSide": [1, 2],
+      "poses": {
+        "idle": 0,
+        "stand": 3,
+        "attack": 4,
+        "cheer": 5
+      },
+      "weight": 1
+    },
+    {
+      "id": "cung-thu",
+      "label": "Cung Thủ",
+      "keywords": ["cung thủ", "cung thu", "cung"],
+      "sheet": "assets/chars/archer.png",
+      "frames": 6,
+      "scale": 1,
+      "walk": [1, 2],
+      "walkUp": [1, 2],
+      "walkDown": [1, 2],
+      "walkSide": [1, 2],
+      "poses": {
+        "idle": 0,
+        "stand": 3,
+        "attack": 4,
+        "cheer": 5
+      },
+      "weight": 1
+    }
+  ],
+  "animations": {
+    "attack": {
+      "frames": ["stand", "attack", "attack", "stand"],
+      "ms": 580
+    },
+    "nod": {
+      "frames": ["idle", "idle@0.88", "idle"],
+      "ms": 480
+    },
+    "cheer": {
+      "frames": ["stand", "cheer", "stand", "cheer"],
+      "ms": 820
+    },
+    "bow": {
+      "frames": ["idle", "idle@0.84", "idle"],
+      "ms": 620
+    }
+  },
+  "npcs": [],
+  "titles": [
+    { "minCoins": 0, "label": "Tân Binh" },
+    { "minCoins": 20, "label": "Dũng Sĩ", "aura": 0.35 },
+    { "minCoins": 100, "label": "Chiến Tướng", "aura": 0.55 },
+    { "minCoins": 500, "label": "Đại Hiệp", "aura": 0.75 },
+    { "minCoins": 2000, "label": "Sát Long Huyền Thoại", "aura": 1 }
+  ],
+  "goals": [
+    {
+      "id": "rage-likes",
+      "metric": "likes",
+      "label": "Nộ Khí Toàn Phòng",
+      "every": 500
+    }
+  ],
+  "voice": {
+    "enabled": true,
+    "voice": "vi-VN-HoaiMyNeural",
+    "giftMinCoins": 1,
+    "gift": [
+      "{ten} tung {label} với {qua}{lan}, chém thẳng vào Boss!",
+      "Tuyệt vời! {ten} kích hoạt {label} bằng {qua}{lan}!"
+    ],
+    "bigGift": [
+      "Bùng nổ đấu trường! {ten} triệu hồi {label} với {qua}{lan}, cả phòng cùng xông lên!"
+    ],
+    "join": [
+      "Chào chiến binh {ten} gia nhập đấu trường săn Boss!"
+    ],
+    "chat": [],
+    "follow": [
+      "Cảm ơn {ten} đã theo dõi và tiếp sức cho đội quân!"
+    ],
+    "title": [
+      "Chúc mừng {ten} thăng hạng lên danh hiệu {danh_hieu}!"
+    ],
+    "goal": [
+      "Nộ khí toàn phòng đã đầy {gia_tri} tim! Nhân đôi sát thương toàn đấu trường trong hai mươi giây!"
+    ],
+    "draw": [
+      "{ten} mở rương báu nhận được {title} phẩm chất {rarity}! {text}"
+    ],
+    "drawAgain": [
+      "{ten} hôm nay đã mở rương báu rồi, nhận lại phúc lành {title}!"
+    ],
+    "command:cmd-buff": [
+      "{ten} hò reo tiếp lửa cho toàn đội quân!"
+    ],
+    "cooldown": {
+      "join": 18000,
+      "follow": 12000,
+      "chat": 15000
+    },
+    "delay": {
+      "draw": 900
+    },
+    "fallbackWords": [
+      "Hạ gục Boss ngay hôm nay!"
+    ]
+  },
+  "periodic": {
+    "everyMinutes": 4,
+    "quietSeconds": 25,
+    "title": "LỆNH TRIỆU TẬP ĐẤU TRƯỜNG",
+    "items": [
+      "Thả tim để nạp thanh Nộ Khí nhân đôi sát thương, gõ «đánh» để tung chiêu và gõ «rương báu» mở trang bị miễn phí mỗi ngày!"
+    ]
+  },
+  "prompts": {
+    "everySeconds": 75,
+    "quietSeconds": 25,
+    "items": [
+      "Gõ «đánh» để chém Boss hoặc gõ «rương báu» mở báu vật miễn phí hôm nay nhé!",
+      "Gõ «kiếm sĩ», «pháp sư» hoặc «cung thủ» để đổi lớp nhân vật ngay trên sân đấu!",
+      "Thả tim liên tục để kích hoạt Cuồng Nộ nhân đôi sát thương toàn phòng!"
+    ]
+  },
+  "hud": {
+    "title": {
+      "text": "SĂN BOSS LIÊN PHÒNG",
+      "sub": "Thả tim nạp Nộ · Chat đánh · Quà tung tuyệt chiêu"
+    },
+    "counters": true,
+    "giftCard": {
+      "verb": "tung chiêu",
+      "unit": "xu"
+    },
+    "tiers": true,
+    "board": {
+      "title": "TOP SÁT THƯƠNG",
+      "size": 3
+    },
+    "ticker": {
+      "title": "Đòn vừa tung",
+      "size": 4
+    },
+    "goal": true,
+    "guide": {
+      "title": "Lệnh chiến đấu"
+    }
+  },
+  "colors": {
+    "text": "#f8fafc",
+    "accent": "#f5c451",
+    "border": "rgba(218, 168, 78, 0.62)",
+    "panel": "rgba(15, 18, 28, 0.88)",
+    "glow": "rgba(245, 196, 81, 0.72)",
+    "tagBg": "rgba(14, 17, 27, 0.86)",
+    "tagBorder": "rgba(245, 196, 81, 0.58)",
+    "tagText": "#f8fafc",
+    "bubbleBg": "rgba(18, 22, 34, 0.92)",
+    "bubbleText": "#fef3c7"
+  },
+  "sounds": {
+    "meteor": {
+      "cooldown": 5000,
+      "duck": 0.4,
+      "priority": true
+    },
+    "thunder": {
+      "cooldown": 1200,
+      "priority": true
+    },
+    "slash": {
+      "cooldown": 250
+    },
+    "like": false
+  },
+  "text": {},
+  "reactions": {
+    "join": [
+      { "play": "cheer" },
+      { "js": "onJoinStrike" }
+    ],
+    "like": [
+      { "fx": "emit", "preset": "heart", "at": "head", "count": "likes" },
+      { "js": "onLikeStrike" }
+    ],
+    "chat": [
+      { "play": "nod" },
+      { "js": "onChatStrike" }
+    ],
+    "follow": [
+      { "say": "Đã tiếp sức!" },
+      { "play": "cheer" },
+      { "fx": "emit", "preset": "spark", "at": "head", "count": 14 },
+      { "js": "onFollowStrike" }
+    ],
+    "share": [
+      { "say": "Đã gọi viện binh!" },
+      { "play": "cheer" },
+      { "fx": "emit", "preset": "star", "at": "head", "count": 14 },
+      { "js": "onShareStrike" }
+    ],
+    "title": [
+      { "aura": 1.1 },
+      { "play": "cheer" },
+      { "fx": "emit", "preset": "star", "at": "head", "count": 20 },
+      { "js": "onTitleBoost" }
+    ],
+    "goal": [
+      { "fx": "rays", "at": "focus", "color": "255,120,60" },
+      { "fx": "rain", "preset": "ember", "count": 90, "duration": 3600 },
+      { "js": "onRoomRage" }
+    ]
+  }
+}

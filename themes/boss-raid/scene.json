@@ -1,0 +1,61 @@
+{
+  "background": "assets/background.jpg",
+  "horizonY": 780,
+  "person": {
+    "refY": 1240,
+    "refHeight": 102,
+    "exponent": 0.48,
+    "idleStyle": "stand"
+  },
+  "floor": {
+    "top": 1240,
+    "bottom": 1700,
+    "left": 70,
+    "right": 1010
+  },
+  "aisle": {
+    "x": 540,
+    "half": [[1200, 74], [1900, 150]],
+    "lane": 122
+  },
+  "spacing": {
+    "col": 0.85,
+    "row": 0.44
+  },
+  "obstacles": [],
+  "seats": [
+    [355, 1215],
+    [725, 1215],
+    [235, 1265],
+    [845, 1265],
+    [155, 1325],
+    [925, 1325]
+  ],
+  "points": {
+    "boss": [540, 610],
+    "bossFeet": [540, 825],
+    "stage": [540, 1185],
+    "focus": [540, 620],
+    "entry": [540, 1980]
+  },
+  "emitters": [
+    {
+      "preset": "ember",
+      "at": [540, 830],
+      "every": 240,
+      "spread": 250,
+      "count": 1
+    }
+  ],
+  "glows": [
+    [62, 1055, 58],
+    [242, 1085, 42],
+    [838, 1085, 42],
+    [1018, 1055, 58]
+  ],
+  "maxTags": 8,
+  "fill": {
+    "rows": 0
+  },
+  "fps": 30
+}

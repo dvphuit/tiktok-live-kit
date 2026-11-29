@@ -23,13 +23,18 @@
   const persons = new Map();
   const npcs = new Map();
   let layout = { density: 0, slots: [] };
+  let frontSlotSet = new Set();
+  let slotCursor = 0;
+  let activePeopleCount = 0;
   let seats = [];
   let chars = [];
   let anims = {};
-  let bgImage = null, bgVideo = null;
+  let bgImage = null, bgVideo = null, bgCache = null, bgCacheUrl = '';
+  let glowSprite = null, auraSprite = null;
   const cam = { x: W / 2, y: H / 2, z: 1, tx: W / 2, ty: H / 2, tz: 1, queue: [], until: 0 };
   let maxTags = 8;
   let settings = {};
+  const frameList = []; // mảng dùng lại mỗi khung hình thay vì cấp phát mới
 
   const DEFAULT_ANIMS = {
     bow: { frames: ['idle', 'bowHalf', 'bowFull', 'bowFull', 'bowHalf'], ms: 1300 },
@@ -43,6 +48,33 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
   const col = (k, d) => theme.colors?.[k] || d;
+
+  function ensureGlowSprites() {
+    if (!glowSprite) {
+      glowSprite = document.createElement('canvas');
+      glowSprite.width = 64; glowSprite.height = 64;
+      const g = glowSprite.getContext('2d');
+      if (g) {
+        const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        gr.addColorStop(0, 'rgba(255,200,120,0.42)');
+        gr.addColorStop(1, 'rgba(255,160,60,0)');
+        g.fillStyle = gr;
+        g.fillRect(0, 0, 64, 64);
+      }
+    }
+    if (!auraSprite) {
+      auraSprite = document.createElement('canvas');
+      auraSprite.width = 64; auraSprite.height = 64;
+      const g = auraSprite.getContext('2d');
+      if (g) {
+        const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+        gr.addColorStop(0, 'rgba(255,220,120,0.85)');
+        gr.addColorStop(1, 'rgba(255,200,80,0)');
+        g.fillStyle = gr;
+        g.fillRect(0, 0, 64, 64);
+      }
+    }
+  }
 
   // ---------- Khởi tạo ----------
   function init(opts) {
@@ -62,6 +94,8 @@
     const sc = theme.scene || {};
     bgImage = sc.background ? K.assets.get(sc.background) : null;
     bgVideo = sc.backgroundVideo ? K.assets.get(sc.backgroundVideo) : null;
+    bgCache = null; bgCacheUrl = '';
+    ensureGlowSprites();
     relayout(true);
     for (const n of theme.npcs || []) addNpc(n);
     setAmbient(settings.ambientFx !== false);
@@ -93,22 +127,25 @@
   // ---------- Người lấp chỗ: giữ kín N hàng đầu ----------
   const fillers = new Map();
   let fillSeq = 0, fillAt = 0;
-  function frontSlots() {
+  function rebuildFrontSlotSet() {
+    frontSlotSet.clear();
     const rows = theme.scene?.fill?.rows || 0;
-    if (!rows) return [];
+    if (!rows) return;
     const ys = [...new Set(layout.slots.map((s) => s.y))].sort((a, b) => a - b).slice(0, rows);
-    return layout.slots.filter((s) => ys.includes(s.y));
+    const ySet = new Set(ys);
+    for (let i = 0; i < layout.slots.length; i++) {
+      if (ySet.has(layout.slots[i].y)) frontSlotSet.add(layout.slots[i]);
+    }
   }
   function maintainFill(t) {
-    if (t - fillAt < 800) return;
+    if (!(theme.scene?.fill?.rows > 0) || t - fillAt < 800) return;
     fillAt = t;
-    const front = new Set(frontSlots());
     for (const [id, f] of fillers) {
-      if (front.has(f.slot) && f.slot.taken === id) continue;
+      if (frontSlotSet.has(f.slot) && f.slot.taken === id) continue;
       if (f.slot.taken === id) f.slot.taken = null;
       fillers.delete(id);
     }
-    for (const s of front) {
+    for (const s of frontSlotSet) {
       if (s.taken) continue;
       const id = 'fill:' + fillSeq++;
       const f = makePerson({ id, name: '' }, { npc: true, filler: true, showName: false, x: s.x, y: s.y, pose: 'idle', homePose: 'idle' });
@@ -120,35 +157,52 @@
   // ---------- Chỗ đứng: tự giãn theo số người ----------
   let lastRelayout = 0;
   function relayout(force = false) {
-    const count = [...persons.values()].filter((p) => !p.leaving && !p.slot?.vip).length;
     const t = now();
+    // Kiểm tra giãn cách TRƯỚC khi duyệt danh sách người (tránh cấp phát mảng 30 lần/giây)
     if (!force && t - lastRelayout < 2000) return;
     lastRelayout = t;
+    let count = 0;
+    for (const p of persons.values()) if (!p.leaving && !p.slot?.vip) count++;
     const next = G.layoutFor(S, count + 4);
     if (!force && next.density === layout.density) return;
     // phòng thưa ra chỉ khi vắng hẳn (tránh nhảy qua nhảy lại)
     if (!force && next.density > layout.density && count > layout.slots.length * 0.45) return;
-    const movers = [...persons.values()].filter((p) => !p.leaving && !p.slot?.vip).sort((a, b) => a.joinedAt - b.joinedAt);
+    const movers = [];
+    for (const p of persons.values()) if (!p.leaving && !p.slot?.vip) movers.push(p);
+    movers.sort((a, b) => a.joinedAt - b.joinedAt);
     layout = { density: next.density, slots: next.slots.map((s) => ({ ...s, taken: null })) };
+    slotCursor = 0;
     fillers.clear(); fillAt = 0;
-    const front = new Set(frontSlots());
-    const open = layout.slots.filter((s) => !front.has(s));
-    movers.forEach((p, i) => {
+    rebuildFrontSlotSet();
+    const open = [];
+    for (let i = 0; i < layout.slots.length; i++) {
+      const s = layout.slots[i];
+      if (!frontSlotSet.has(s)) open.push(s);
+    }
+    for (let i = 0; i < movers.length; i++) {
+      const p = movers[i];
       const s = open[i];
-      if (!s) { leave(p); return; }
+      if (!s) { leave(p); continue; }
       p.slot = s; s.taken = p.id;
       if (!p.tasks.length && !p.task) p.tasks.push({ type: 'walk', pts: [{ x: s.x, y: s.y }] });
-    });
+    }
   }
 
   function freeSlot() {
-    const front = new Set(frontSlots());
-    let s = layout.slots.find((x) => !x.taken && !front.has(x));
-    if (s) return s;
+    const slots = layout.slots;
+    const n = slots.length;
+    for (let step = 0; step < n; step++) {
+      const idx = (slotCursor + step) % n;
+      const x = slots[idx];
+      if (!x.taken && !frontSlotSet.has(x)) {
+        slotCursor = (idx + 1) % n;
+        return x;
+      }
+    }
     let oldest = null;
     for (const p of persons.values()) if (!p.leaving && !p.slot?.vip && !p.tasks.length && !p.task && (!oldest || p.lastActive < oldest.lastActive)) oldest = p;
     if (!oldest) return null;
-    s = oldest.slot;
+    const s = oldest.slot;
     leave(oldest);
     return s;
   }
@@ -156,16 +210,21 @@
   // ---------- Người ----------
   function pickChar(id, preferred) {
     if (preferred) { const c = chars.find((x) => x.id === preferred); if (c) return c; }
-    const total = chars.reduce((a, c) => a + (c.weight ?? 1), 0);
+    let total = 0;
+    for (let i = 0; i < chars.length; i++) total += chars[i].weight ?? 1;
     let r = (hash(id) % 1000) / 1000 * total;
-    for (const c of chars) { r -= c.weight ?? 1; if (r <= 0) return c; }
+    for (let i = 0; i < chars.length; i++) { r -= chars[i].weight ?? 1; if (r <= 0) return chars[i]; }
     return chars[0];
   }
 
   function makePerson(user, extra = {}) {
+    const hVal = hash(user.id);
     return {
-      id: user.id, name: user.name || 'Khách', avatar: user.avatar ? Live.img(user.avatar) : null,
+      id: user.id, name: user.name || 'Khách',
+      // Chỉ tải ảnh đại diện khi người chơi thực sự được hiển thị nhãn tên (tránh tải hàng trăm ảnh đồng thời)
+      avatarUrl: user.avatar || '', avatar: null,
       char: pickChar(user.id, user.character), flip: hash(user.id + 'f') % 2 === 1, tint: (hash(user.id + 't') % 17) - 8,
+      _hash: hVal % 1000, _hY: -1, _hBoost: -1, _hScale: -1, _h: 60,
       x: W / 2, y: H + 80, pose: 'idle', anim: null, tasks: [], task: null, bubble: null, aura: 0, boost: 1, boostUntil: 0,
       lastActive: now() - 15000, joinedAt: now(), rank: user.rank || 0, title: user.title || '', coins: user.coins || 0, ...extra,
     };
@@ -178,7 +237,7 @@
       p.name = user.name || p.name;
       if (user.rank !== undefined) p.rank = user.rank;
       if (user.title) p.title = user.title;
-      if (user.avatar && !p.avatar) p.avatar = Live.img(user.avatar);
+      if (user.avatar && !p.avatarUrl) p.avatarUrl = user.avatar;
       return p;
     }
     const slot = freeSlot();
@@ -186,6 +245,7 @@
     p = makePerson(user);
     p.slot = slot; slot.taken = p.id;
     persons.set(p.id, p);
+    activePeopleCount++;
     const entry = point('entry') || { x: S.aisle?.x ?? W / 2, y: H + 80 };
     if (instant) { p.x = slot.x; p.y = slot.y; p.lastActive = now() - 30000; }
     else {
@@ -193,13 +253,19 @@
       p.x = (S.aisle ? S.aisle.x + side * S.aisle.lane : entry.x); p.y = entry.y;
       p.tasks.push({ type: 'walk', pts: (q) => route(q, slot) }, { type: 'pose', pose: 'idle' });
     }
+    labels.markDirty();
     relayout();
     return p;
   }
 
   function leave(p) {
-    if (p.slot) p.slot.taken = null;
-    p.leaving = true; p.fadeStart = now();
+    if (p.slot) { p.slot.taken = null; slotCursor = 0; }
+    if (!p.leaving) {
+      p.leaving = true;
+      p.fadeStart = now();
+      if (!p.npc && persons.has(p.id)) activePeopleCount = Math.max(0, activePeopleCount - 1);
+      labels.markDirty();
+    }
   }
 
   function addNpc(n) {
@@ -226,20 +292,24 @@
 
   // Hàng việc của từng người: walk / pose / play / wait / do
   const P = {
-    walkTo(p, to) { p.tasks.push({ type: 'walk', pts: (q) => { const t = resolveTarget(q, to); return t ? (to === 'home' || to === 'seat' ? route(q, t) : route(q, t)) : []; } }); },
+    walkTo(p, to) { p.tasks.push({ type: 'walk', pts: (q) => { const t = resolveTarget(q, to); return t ? route(q, t) : []; } }); },
     pose(p, pose) { p.tasks.push({ type: 'pose', pose }); },
     play(p, anim, times = 1, onEach) { p.tasks.push({ type: 'play', anim, times, onEach }); },
     wait(p, ms) { p.tasks.push({ type: 'wait', ms }); },
     do(p, fn) { p.tasks.push({ type: 'do', fn }); },
-    say(p, text, ms = 6500) { p.bubble = { text: String(text).slice(0, 80), until: now() + ms }; p.lastActive = now(); },
+    say(p, text, ms = 6500) { p.bubble = { text: String(text).slice(0, 80), until: now() + ms, _lay: null }; p.lastActive = now(); labels.markDirty(); },
     aura(p, level = 1) { p.aura = Math.max(p.aura, level); },
     boost(p, scale = 1.25, ms = 4000) { p.boost = scale; p.boostUntil = now() + ms; },
     head(p) { const h = height(p); return { x: p.x, y: p.y - h * 1.05, h }; },
   };
 
   function height(p) {
-    const base = G.personH(S, p.y) * (p.char?.scale || 1) * (p.scale || 1);
-    return base * (p.boost || 1);
+    const b = p.boost || 1;
+    const sc = (p.char?.scale || 1) * (p.scale || 1);
+    if (p._hY === p.y && p._hBoost === b && p._hScale === sc) return p._h;
+    p._hY = p.y; p._hBoost = b; p._hScale = sc;
+    p._h = G.personH(S, p.y) * sc * b;
+    return p._h;
   }
 
   function update(p, t, dt) {
@@ -254,7 +324,7 @@
         if (!target) { p.task = null; p.walking = false; }
         else {
           const dx = target.x - p.x, dy = target.y - p.y, dist = Math.hypot(dx, dy);
-          const speed = 0.0045 * Math.max(30, G.personH(S, p.y)) * dt;
+          const speed = 0.0045 * Math.max(30, height(p)) * dt;
           if (dist <= speed) { p.x = target.x; p.y = target.y; task.pts.shift(); }
           else { p.x += (dx / dist) * speed; p.y += (dy / dist) * speed; if (Math.abs(dx) > 2) p.faceLeft = dx < 0; p.walkDir = Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 'up' : 'down') : 'side'; }
           p.walkPhase = (p.walkPhase || 0) + dt / 140;
@@ -276,7 +346,7 @@
       if (p.slot && !p.leaving && Math.hypot(p.x - p.slot.x, p.y - p.slot.y) > 3) p.tasks.push({ type: 'walk', pts: (q) => route(q, q.slot) }, { type: 'pose', pose: 'idle' });
     }
     if (p.aura > 0) p.aura = Math.max(0, p.aura - dt / 3500);
-    if (p.bubble && t > p.bubble.until) p.bubble = null;
+    if (p.bubble && t > p.bubble.until) { p.bubble = null; labels.markDirty(); }
   }
 
   /** Tư thế đang hiện: theo hoạt cảnh nếu đang chạy, theo bước chân nếu đang đi. */
@@ -288,48 +358,74 @@
 
   // ---------- Vẽ người ----------
   const STAND_POSES = ['stand', 'walk', 'incense', 'offer', 'sitDown', 'cheer', 'dance1', 'dance2'];
-  function drawPerson(p, t) {
+  function drawPerson(p, t, skipGroundShadow) {
     let alpha = 1;
     if (p.leaving) { alpha = 1 - (t - p.fadeStart) / 1200; if (alpha <= 0) { persons.delete(p.id); return; } }
     const h = height(p);
     // "idle@0.8": cùng tư thế nhưng nén thấp xuống (làm động tác cúi khi tờ nhân vật không có khung cúi)
     let pose = currentPose(p), squash = 1;
-    if (pose.includes('@')) { const [name, k] = pose.split('@'); pose = name; squash = Number(k) || 1; }
+    const atIdx = pose.indexOf('@');
+    if (atIdx >= 0) { squash = Number(pose.slice(atIdx + 1)) || 1; pose = pose.slice(0, atIdx); }
     const c = p.char;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    if (p.aura > 0) {
-      const g = ctx.createRadialGradient(p.x, p.y - h * 0.5, 2, p.x, p.y - h * 0.5, h * 1.1);
-      g.addColorStop(0, `rgba(255,220,120,${0.8 * p.aura})`); g.addColorStop(1, 'rgba(255,200,80,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y - h * 0.5, h * 1.1, 0, 6.283); ctx.fill();
-    }
-    // nệm dưới người đang quỳ / ngồi (scene.json person.cushion); ghế danh dự đã có nệm vẽ sẵn trên nền
     const cu = S.person?.cushion;
-    const atVip = p.slot?.vip && Math.hypot(p.x - p.slot.x, p.y - p.slot.y) < 3;
-    if (cu && !p.walking && !atVip && p.cfg?.cushion !== false && !(cu.standPoses || STAND_POSES).includes(pose)) {
+    const needCushion = Boolean(cu && !p.walking && !(p.slot?.vip && Math.hypot(p.x - p.slot.x, p.y - p.slot.y) < 3) && p.cfg?.cushion !== false && !(cu.standPoses || STAND_POSES).includes(pose));
+    const flip = p.walking ? (p.faceLeft ?? p.flip) : p.flip;
+
+    // Fast-path cho đa số nhân vật đứng bình thường với sprite sheet đã raster hoá (không gọi save/restore)
+    if (alpha === 1 && squash === 1 && !needCushion && c.sheetD && c.sheetD.ready && !(c.animD && c.animD.ready && pose === 'idle')) {
+      if (p.aura > 0 && auraSprite) {
+        const r = h * 1.08;
+        ctx.globalAlpha = Math.min(1, p.aura);
+        ctx.drawImage(auraSprite, p.x - r, p.y - h * 0.5 - r, r * 2, r * 2);
+        ctx.globalAlpha = 1;
+      }
+      if (!skipGroundShadow) {
+        ctx.fillStyle = 'rgba(0,0,0,.28)';
+        ctx.beginPath(); ctx.ellipse(p.x, p.y + 1, h * 0.36, h * 0.1, 0, 0, 6.283); ctx.fill();
+      }
+      const poses = c.poses || {};
+      let idx = poses[pose];
+      if (pose === 'walk') {
+        const dirKey = p.walkDir === 'up' ? 'walkUp' : p.walkDir === 'down' ? 'walkDown' : p.walkDir === 'side' ? 'walkSide' : '';
+        const w = (dirKey && c[dirKey]) || c.walk || [poses.stand ?? poses.idle ?? 0];
+        idx = w[Math.floor(p.walkPhase || 0) % w.length];
+      }
+      if (idx === undefined) idx = poses.idle ?? 0;
+      const refBox = c.sheetD.boxes[poses.idle ?? 0];
+      const bob = pose === 'walk' ? Math.abs(Math.sin(p.walkPhase || 0)) * h * 0.03 : 0;
+      if (c.sheetD.drawFrame(ctx, idx, p.x, p.y - bob, h, { refH: refBox.h, flip, t })) return;
+    }
+
+    ctx.save();
+    if (alpha !== 1) ctx.globalAlpha = alpha;
+    if (p.aura > 0 && auraSprite) {
+      const r = h * 1.08;
+      ctx.globalAlpha = alpha * Math.min(1, p.aura);
+      ctx.drawImage(auraSprite, p.x - r, p.y - h * 0.5 - r, r * 2, r * 2);
+      ctx.globalAlpha = alpha;
+    }
+    if (needCushion) {
       const rx = h * (cu.width ?? 0.62), ry = rx * (cu.depth ?? 0.3), cy = p.y - ry * 0.25;
       ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(p.x, cy + ry * 0.45, rx * 1.04, ry * 1.04, 0, 0, 6.283); ctx.fill();
       const g = ctx.createLinearGradient(0, cy - ry, 0, cy + ry);
       g.addColorStop(0, cu.light || '#c2402c'); g.addColorStop(1, cu.color || '#7a1a12');
       ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(p.x, cy, rx, ry, 0, 0, 6.283); ctx.fill();
       if (cu.rim !== false) { ctx.strokeStyle = cu.rim || 'rgba(232,192,106,.7)'; ctx.lineWidth = Math.max(1, h * 0.025); ctx.beginPath(); ctx.ellipse(p.x, cy, rx * 0.8, ry * 0.8, 0, 0, 6.283); ctx.stroke(); }
-    } else {
+    } else if (!skipGroundShadow || alpha !== 1) {
       ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 1, h * 0.36, h * 0.1, 0, 0, 6.283); ctx.fill();
     }
     if (squash !== 1) { ctx.translate(p.x, p.y); ctx.scale(1 + (1 - squash) * 0.18, squash); ctx.translate(-p.x, -p.y); }
-    const flip = p.walking ? (p.faceLeft ?? p.flip) : p.flip;
     let drawn = false;
     if (c.animD && c.animD.ready && (pose === 'idle' || !c.sheetD)) {
       const d = c.animD, w = h * d.w / d.h;
-      d.draw(ctx, p.x - w / 2, p.y - h, w, h, { t: t + (hash(p.id) % 1000), flip });
+      d.draw(ctx, p.x - w / 2, p.y - h, w, h, { t: t + (p._hash || 0), flip });
       drawn = true;
     } else if (c.sheetD && c.sheetD.ready) {
       const poses = c.poses || {};
       let idx = poses[pose];
       if (pose === 'walk') {
-        // khung đi theo hướng: walkUp (thấy lưng), walkDown (thấy mặt), walkSide (nghiêng, vẽ quay sang phải); thiếu thì dùng walk
-        const dirKey = { up: 'walkUp', down: 'walkDown', side: 'walkSide' }[p.walkDir];
-        const w = c[dirKey] || c.walk || [poses.stand ?? poses.idle ?? 0];
+        const dirKey = p.walkDir === 'up' ? 'walkUp' : p.walkDir === 'down' ? 'walkDown' : p.walkDir === 'side' ? 'walkSide' : '';
+        const w = (dirKey && c[dirKey]) || c.walk || [poses.stand ?? poses.idle ?? 0];
         idx = w[Math.floor(p.walkPhase || 0) % w.length];
       }
       if (idx === undefined) idx = poses.idle ?? 0;
@@ -374,6 +470,23 @@
   // Dùng chung cho cảnh 2D và 3D (Kit.makeLabels): head(p) trả toạ độ đầu trên khung 1080 x 1920.
   function makeLabels({ head, color = (k, d) => d, maxTags: tagsOf = () => 8 }) {
     let ctx = null;
+    const widthCache = new Map();
+    const visibleList = [];
+    const cand = [];
+    const placed = [];
+    let lastPickAt = -1e9;
+    let dirty = true;
+
+    function measureTagText(str) {
+      let w = widthCache.get(str);
+      if (w !== undefined) return w;
+      ctx.font = '700 27px "Be Vietnam Pro", system-ui, sans-serif';
+      w = ctx.measureText(str).width;
+      if (widthCache.size >= 500) widthCache.clear();
+      widthCache.set(str, w);
+      return w;
+    }
+
     function roundRect(x, y, w, h, r) {
       ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
       ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
@@ -383,52 +496,70 @@
     // Tối đa maxTags nhãn (scene.json "maxTags", không tính top 3) và không cho nhãn đè lên nhau.
     function tagRect(p) {
       const hd = head(p);
-      ctx.font = '700 27px "Be Vietnam Pro", system-ui, sans-serif';
-      const w = ctx.measureText(p.name.slice(0, 14)).width + 62;
+      const w = measureTagText(p.name.slice(0, 14)) + 62;
       const top = hd.y - 40 - (p.bubble ? 96 : 0);
       return { x: hd.x - w / 2 - 4, y: top - 4, w: Math.max(w, p.bubble ? 320 : 0) + 8, h: hd.y - top + 8 };
     }
     function pickTags(all, t) {
-      const cand = [];
-      for (const p of all) {
+      // Giãn nhịp chọn nhãn 180ms (vẫn chọn ngay khi có người mới vào/chat) để giảm >80% chi phí khi có 400 người
+      if (!dirty && t - lastPickAt < 180) return;
+      lastPickAt = t;
+      dirty = false;
+      cand.length = 0;
+      placed.length = 0;
+      visibleList.length = 0;
+      for (let i = 0; i < all.length; i++) {
+        const p = all[i];
         p.showTag = false;
         if (p.leaving) continue;
-        if (p.npc) { p.showTag = p.showName; continue; }
+        if (p.npc) {
+          p.showTag = Boolean(p.showName);
+          if (p.showTag || p.bubble) visibleList.push(p);
+          continue;
+        }
         const vip = p.slot?.vip && p.rank > 0 && p.rank <= 3;
         const acting = (p.task || p.tasks.length) && p.lastActive > p.joinedAt && t - p.lastActive < 30000;
         const recent = p.bubble || t - p.lastActive < 9000 || acting;
         const fresh = t - p.joinedAt < 5000;
         if (vip || recent || fresh) cand.push({ p, pri: vip ? 0 : recent ? 1 : 2 });
       }
+      if (!cand.length) return;
       cand.sort((a, b) => a.pri - b.pri || b.p.lastActive - a.p.lastActive || b.p.joinedAt - a.p.joinedAt);
-      const placed = [];
       let n = 0;
-      ctx.save();
-      for (const { p, pri } of cand) {
-        if (pri > 0 && n >= tagsOf()) break;
+      const limit = tagsOf();
+      for (let i = 0; i < cand.length; i++) {
+        const { p, pri } = cand[i];
+        if (pri > 0 && n >= limit) break;
         const r = tagRect(p);
-        if (placed.some((q) => r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y)) continue;
+        let overlap = false;
+        for (let j = 0; j < placed.length; j++) {
+          const q = placed[j];
+          if (r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y) { overlap = true; break; }
+        }
+        if (overlap) continue;
         placed.push(r);
         p.showTag = true;
+        visibleList.push(p);
         if (pri > 0) n++;
       }
-      ctx.restore();
     }
 
     function drawTag(p) {
+      if (p.leaving) return;
       const hd = head(p);
-      if (!p.showTag) { if (p.npc && p.bubble) drawBubble(hd.x, hd.y - 2, p.bubble.text); return; }
-      if (p.bubble) drawBubble(hd.x, hd.y - 44, p.bubble.text);
+      if (!p.showTag) { if (p.npc && p.bubble) drawBubble(hd.x, hd.y - 2, p.bubble); return; }
+      if (p.bubble) drawBubble(hd.x, hd.y - 44, p.bubble);
       ctx.save();
       ctx.font = '700 27px "Be Vietnam Pro", system-ui, sans-serif';
       const medal = ['', '🥇 ', '🥈 ', '🥉 '][p.rank] || '';
       const name = medal + (p.name.length > 14 ? p.name.slice(0, 13) + '…' : p.name);
-      const w = ctx.measureText(name).width + (p.npc ? 24 : 56), h = 40;
+      const w = measureTagText(name) + (p.npc ? 24 : 56), h = 40;
       const x = Math.max(4, Math.min(W - w - 4, hd.x - w / 2)), y = hd.y - h;
-      ctx.globalAlpha = p.leaving ? 0 : 0.94;
+      ctx.globalAlpha = 0.94;
       ctx.fillStyle = color('tagBg', 'rgba(25,14,10,.8)'); roundRect(x, y, w, h, 8); ctx.fill();
       ctx.strokeStyle = color('tagBorder', 'rgba(214,168,82,.55)'); ctx.lineWidth = 1; ctx.stroke();
       if (!p.npc) {
+        if (!p.avatar && p.avatarUrl) p.avatar = Live.img(p.avatarUrl);
         ctx.save(); ctx.beginPath(); ctx.arc(x + 21, y + h / 2, 15, 0, 6.283); ctx.clip();
         if (p.avatar && p.avatar.complete && p.avatar.naturalWidth) ctx.drawImage(p.avatar, x + 6, y + h / 2 - 15, 30, 30);
         else { ctx.fillStyle = '#8a7a6a'; ctx.fill(); }
@@ -439,24 +570,34 @@
       ctx.restore();
     }
 
-    function drawBubble(cx, bottom, text) {
+    function drawBubble(cx, bottom, bubbleOrText) {
+      const isObj = bubbleOrText && typeof bubbleOrText === 'object';
+      const text = isObj ? bubbleOrText.text : bubbleOrText;
       ctx.save();
       ctx.font = '600 28px "Be Vietnam Pro", system-ui, sans-serif';
-      const words = String(text).split(/\s+/), lines = [];
-      let line = '';
-      for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > 290 && line) { lines.push(line); line = w; } else line = t; }
-      if (line) lines.push(line);
-      if (lines.length > 2) { lines.length = 2; lines[1] = lines[1].slice(0, 20) + '…'; }
-      const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 32, h = lines.length * 34 + 20;
-      const x = Math.max(6, Math.min(W - w - 6, cx - w / 2)), y = bottom - h;
-      ctx.fillStyle = color('bubbleBg', 'rgba(30,22,20,.86)'); roundRect(x, y, w, h, 12); ctx.fill();
+      let lay = isObj ? bubbleOrText._lay : null;
+      if (!lay) {
+        const words = String(text).split(/\s+/), lines = [];
+        let line = '';
+        for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > 290 && line) { lines.push(line); line = w; } else line = t; }
+        if (line) lines.push(line);
+        if (lines.length > 2) { lines.length = 2; lines[1] = lines[1].slice(0, 20) + '…'; }
+        let maxW = 0;
+        for (let i = 0; i < lines.length; i++) maxW = Math.max(maxW, ctx.measureText(lines[i]).width);
+        lay = { lines, w: maxW + 32, h: lines.length * 34 + 20 };
+        if (isObj) bubbleOrText._lay = lay;
+      }
+      const x = Math.max(6, Math.min(W - lay.w - 6, cx - lay.w / 2)), y = bottom - lay.h;
+      ctx.fillStyle = color('bubbleBg', 'rgba(30,22,20,.86)'); roundRect(x, y, lay.w, lay.h, 12); ctx.fill();
       ctx.fillStyle = color('bubbleText', '#fff'); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      lines.forEach((l, i) => ctx.fillText(l, x + w / 2, y + 11 + i * 34));
+      for (let i = 0; i < lay.lines.length; i++) ctx.fillText(lay.lines[i], x + lay.w / 2, y + 11 + i * 34);
       ctx.restore();
     }
     return {
       pick(c, all, t) { ctx = c; pickTags(all, t); },
       draw(c, p) { ctx = c; drawTag(p); },
+      drawAll(c) { ctx = c; for (let i = visibleList.length - 1; i >= 0; i--) drawTag(visibleList[i]); },
+      markDirty() { dirty = true; },
       bubble(c, cx, bottom, text) { ctx = c; drawBubble(cx, bottom, text); },
     };
   }
@@ -485,11 +626,12 @@
       if (p.slot?.vip || p.task || p.tasks.length) continue;
       const seat = seats.find((s) => !s.taken);
       if (!seat) break;
-      if (p.slot) p.slot.taken = null;
+      if (p.slot) { p.slot.taken = null; slotCursor = 0; }
       p.slot = seat; seat.taken = p.id;
       P.walkTo(p, 'seat'); P.pose(p, 'idle');
       P.do(p, (q) => { q.aura = 1; K.fx.pillar(q.x, q.y, { height: height(q) * 6 }); K.events?.emit('seated', q); });
     }
+    labels.markDirty();
   }
 
   /** Đổi nhân vật khi chat đúng từ khoá của một mẫu người (1–3 từ, ví dụ "bà", "cao tăng"). */
@@ -499,7 +641,7 @@
     const c = chars.find((x) => (x.keywords || []).some((k) => w === k.toLowerCase()));
     const p = persons.get(user.id);
     if (!c || !p || p.char === c) return false;
-    p.char = c; p.aura = 0.8;
+    p.char = c; p.aura = 0.8; p._hScale = -1;
     K.fx.emit('spark', { x: p.x, y: p.y - height(p) * 0.6, count: 10, spread: 20 });
     return true;
   }
@@ -529,10 +671,22 @@
   function drawBackground(t) {
     // nền xanh để ghép trong OBS (cài đặt "chroma" hoặc ?chroma): bỏ ảnh nền, đèn lung linh, tia nắng
     if (settings.chroma === true || chromaParam) { ctx.fillStyle = theme.scene?.chroma || '#00ff00'; ctx.fillRect(0, 0, W, H); return; }
-    const d = bgVideo && bgVideo.ready ? bgVideo : bgImage && bgImage.ready ? bgImage : null;
-    if (d) {
-      const s = Math.max(W / d.w, H / d.h);
-      d.draw(ctx, (W - d.w * s) / 2, (H - d.h * s) / 2, d.w * s, d.h * s, { t });
+    if (bgVideo && bgVideo.ready) {
+      const s = Math.max(W / bgVideo.w, H / bgVideo.h);
+      bgVideo.draw(ctx, (W - bgVideo.w * s) / 2, (H - bgVideo.h * s) / 2, bgVideo.w * s, bgVideo.h * s, { t });
+    } else if (bgImage && bgImage.ready) {
+      // Nướng sẵn ảnh nền đã co tỉ lệ 1080×1920 1 lần duy nhất để vẽ trực tiếp 1:1 mỗi khung
+      if (!bgCache || bgCacheUrl !== bgImage.url) {
+        bgCache = document.createElement('canvas');
+        bgCache.width = W; bgCache.height = H;
+        const g = bgCache.getContext('2d');
+        if (g) {
+          const s = Math.max(W / bgImage.w, H / bgImage.h);
+          bgImage.draw(g, (W - bgImage.w * s) / 2, (H - bgImage.h * s) / 2, bgImage.w * s, bgImage.h * s, { t });
+        }
+        bgCacheUrl = bgImage.url;
+      }
+      ctx.drawImage(bgCache, 0, 0);
     } else {
       const g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, col('placeholderTop', '#2a2f45')); g.addColorStop(S.horizonY / H, col('placeholderMid', '#3b4160')); g.addColorStop(1, col('placeholderFloor', '#1b1e2c'));
@@ -542,12 +696,18 @@
       ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = '600 30px system-ui'; ctx.textAlign = 'center';
       ctx.fillText(theme.scene?.background ? `Chưa thấy ảnh nền: ${theme.scene.background}` : 'Thả ảnh nền vào assets/ và khai báo trong scene.json', W / 2, S.floor.top - 110);
     }
-    for (const [x, y, r] of theme.scene?.glows || []) {
-      const f = 0.75 + 0.25 * Math.sin(t / 110 + x) * Math.sin(t / 47 + y);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      const g = ctx.createRadialGradient(x, y, 0, x, y, (r || 20) * f);
-      g.addColorStop(0, `rgba(255,200,120,${0.35 * f})`); g.addColorStop(1, 'rgba(255,160,60,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, (r || 20) * f, 0, 6.283); ctx.fill(); ctx.restore();
+    const glows = theme.scene?.glows;
+    if (glows && glows.length && glowSprite) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < glows.length; i++) {
+        const [x, y, r] = glows[i];
+        const f = 0.75 + 0.25 * Math.sin(t / 110 + x) * Math.sin(t / 47 + y);
+        const rad = (r || 20) * f;
+        ctx.globalAlpha = f;
+        ctx.drawImage(glowSprite, x - rad, y - rad, rad * 2, rad * 2);
+      }
+      ctx.restore();
     }
     if (settings.ambientFx !== false && theme.scene?.sunrays) drawSunRays(t, theme.scene.sunrays);
   }
@@ -574,8 +734,12 @@
     maintainFill(t);
     updateCamera(t, dt);
     K.fx.update(dt, t);
-    const all = [...persons.values(), ...npcs.values(), ...fillers.values()];
-    for (const p of all) update(p, t, dt);
+
+    frameList.length = 0;
+    for (const p of persons.values()) frameList.push(p);
+    for (const p of npcs.values()) frameList.push(p);
+    for (const p of fillers.values()) frameList.push(p);
+    for (let i = 0; i < frameList.length; i++) update(frameList[i], t, dt);
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, W, H);
@@ -583,12 +747,40 @@
     ctx.setTransform(cam.z, 0, 0, cam.z, W / 2 - cam.x * cam.z + sh.x, H / 2 - cam.y * cam.z + sh.y);
     drawBackground(t);
     K.fx.draw(ctx, 'back', t);
-    all.sort((a, b) => a.y - b.y);
-    for (const p of all) drawPerson(p, t);
+
+    // Insertion sort theo trục Y: chạy O(N) gần như tức thì vì phần lớn nhân vật đứng yên theo hàng
+    for (let i = 1; i < frameList.length; i++) {
+      const cur = frameList[i];
+      const cy = cur.y;
+      let j = i - 1;
+      while (j >= 0 && frameList[j].y > cy) {
+        frameList[j + 1] = frameList[j];
+        j--;
+      }
+      frameList[j + 1] = cur;
+    }
+
+    // Gom toàn bộ bóng chân của đám đông vào đúng 1 lần fill (giảm hàng trăm lần đổi trạng thái canvas)
+    const batchShadows = !S.person?.cushion && frameList.length > 0;
+    if (batchShadows) {
+      ctx.fillStyle = 'rgba(0,0,0,.28)';
+      ctx.beginPath();
+      for (let i = 0; i < frameList.length; i++) {
+        const p = frameList[i];
+        if (p.leaving) continue;
+        const h = height(p);
+        const rx = h * 0.36, ry = h * 0.1;
+        ctx.moveTo(p.x + rx, p.y + 1);
+        ctx.ellipse(p.x, p.y + 1, rx, ry, 0, 0, 6.283);
+      }
+      ctx.fill();
+    }
+
+    for (let i = 0; i < frameList.length; i++) drawPerson(frameList[i], t, batchShadows);
     K.fx.draw(ctx, 'front', t);
     K.fx.draw(ctx, 'top', t);
-    labels.pick(ctx, all, t);
-    for (let i = all.length - 1; i >= 0; i--) if (!all[i].leaving || persons.has(all[i].id)) labels.draw(ctx, all[i]);
+    labels.pick(ctx, frameList, t);
+    labels.drawAll(ctx);
     if (debugOverlay) drawDebug();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     K.fx.draw(ctx, 'screen', t);
@@ -612,11 +804,37 @@
     ctx.restore();
   }
 
-  function reset() { for (const p of persons.values()) leave(p); for (const s of seats) s.taken = null; fillAt = 0; }
+  function reset() {
+    for (const p of persons.values()) leave(p);
+    for (const s of seats) s.taken = null;
+    slotCursor = 0;
+    activePeopleCount = 0;
+    fillAt = 0;
+    labels.markDirty();
+  }
+
+  function randomPeople(n = 3) {
+    const res = [];
+    if (activePeopleCount <= 0 || n <= 0) return res;
+    let seen = 0;
+    for (const p of persons.values()) {
+      if (p.leaving) continue;
+      seen++;
+      if (res.length < n) res.push(p);
+      else {
+        const j = (Math.random() * seen) | 0;
+        if (j < n) res[j] = p;
+      }
+    }
+    return res;
+  }
 
   K.scene = {
     init, configure, frame, ensure, leave: (id) => { const p = persons.get(id); if (p) leave(p); }, reset, point, seatTop, skinFromChat, focus,
-    person: (id) => persons.get(id), npc: (id) => npcs.get(id), people: () => [...persons.values()].filter((p) => !p.leaving),
+    person: (id) => persons.get(id), npc: (id) => npcs.get(id),
+    people: () => { const out = []; for (const p of persons.values()) if (!p.leaving) out.push(p); return out; },
+    peopleCount: () => activePeopleCount,
+    randomPeople,
     extras: () => [...fillers.values()], // người lấp chỗ (không phải người xem)
     height, P, get layout() { return layout; }, get seats() { return seats; }, get scene() { return S; }, get chars() { return chars; },
     set debug(v) { debugOverlay = v; },
